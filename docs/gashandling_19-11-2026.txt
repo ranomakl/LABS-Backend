@@ -304,3 +304,33 @@ Lauf gas_messweg "test_messweg-1-27", 16:12:54-16:12:55, Finished:
   Gashandler GPIO 27 auf A (Messweg); mfc2: Zaehler 0 (00000000), open_valve -> Sollwert 7D00 = 32000 = 100 % =
   50 mL/min, read_setpoint bestaetigt 7D00. Damit ist Test b) aus der Liste oben erledigt; offen bleiben a), c),
   d), e) - weiter am 26.11.2026.
+
+
+10. Routine gasanalyse und offene Fragen - Stand 30.11.2026 (Rafael / Claude am Pi 2)
+-------------------------------------------------------------------------------------
+Neu (Commit 7050ec3): Routine gasanalyse in config.messstand2.yml = gas_spuelung -> gas_messweg -> gc_messung als
+Unterroutinen. Parameter gasrate, minutes (Spuelen), method, name, tags (GC). Die GC-Messung gehoert immer dazu
+(Rafael). Die Observables der drei Teilroutinen werden uebernommen. Noch nicht am Geraet gelaufen.
+Achtung: solange microgc enabled: false ist, wird gc_messung beim Backend-Start uebersprungen und damit auch
+gasanalyse - sie fehlt dann im Frontend. Seit 25.11. sind keine neuen Testergebnisse dokumentiert (die fuer den
+26.11. geplanten Tests a, c, d, e aus Abschnitt 9 stehen hier noch nicht).
+
+Offene Fragen an Rafael:
+  1. microGC (kommt laut Rafael gleich wieder an): bekommt er am Switch eine Adresse vom Pi (Lease in
+     /var/lib/NetworkManager/dnsmasq-eth0.leases) oder bleibt er bei 169.254.1.1? Im zweiten Fall braucht eth0 eine
+     Link-Local-Adresse (Befehle in Abschnitt 8, Punkt 1). Danach enabled: false bei microgc entfernen, Backend neu
+     starten, gasanalyse muss dann im Frontend erscheinen.
+  2. Welche GC-Methode (Parametername method) soll gasanalyse standardmaessig laden? Gleiche Methode wie an
+     Messstand I (kolbe_gc_messung)?
+  3. Gashandler: ist Relais AN (Position B) wirklich der Spuelweg durch den Reaktor und A der Messweg? Pruefen mit
+     aufgedrehtem Stickstoff (Test a in Abschnitt 9). Falls umgekehrt: Positionen in gas_spuelung/gas_messweg tauschen.
+  4. mfc2 mit Gas: zeigt er beim Spuelen Fluss nahe gasrate und einen Zaehler > 0? (Bisher nur mit zugedrehtem Gas.)
+  5. Spuelrate und -dauer: passen 50 mL/min (Vollausschlag mfc2) und 10 min, oder weniger?
+  6. Wartezeit zwischen gas_messweg und gc_messung: gasanalyse startet die GC-Messung sofort, nachdem die Wege
+     umgestellt sind. Muss der Messweg erst eine Zeit lang durchstroemt werden, bevor der GC sinnvoll misst?
+  7. Low-Flow-Pumpe: reicht an/aus, oder braucht sie eine Drehzahl? Soll sie auch waehrend gas_messweg/der GC-Messung
+     laufen (im Moment nur waehrend gas_spuelung)?
+  8. ventil_waste (GPIO 22, Waste vs. Phasentrenner): welche Stellung hat das Ventil stromlos (Relais aus)? In der
+     Config steht nur die Annahme A = Waste. Gehoert es ueberhaupt zum Gas-Ablauf, und wann soll es umschalten?
+     Vorschlag: Testroutine test_ventil_waste (set_position B, 30 s, zurueck auf A) zum Nachsehen.
+  9. Endzustand nach gasanalyse: Gashandler A (Messweg), Bronkhorst ganz offen, Pumpe aus - so gewollt?
