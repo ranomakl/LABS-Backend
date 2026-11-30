@@ -82,7 +82,7 @@ devices:
   # Experiment). Rein lesender Scan (tools/scan_pumpe.py) am Pi 2: Adapter BG01XVQG am Hub, 1200 Baud 8E1, Adresse 1.
   # Schlauch wie an Messstand I angenommen (3,2 x 6,4 mm, 0,8883 mL/Umdrehung) - stimmt der Schlauch nicht, ist die
   # Rate in mL/min entsprechend falsch; dann hier den Eintrag anpassen. Nicht zu verwechseln mit pump1 (BT100-1F,
-  # Dosierpumpe hinter dem 16-Wege-Ventil fuer Zugabe/Spuelen/pH-Regelung) und lowflow_pumpe (Relais, nur an/aus).
+  # Dosierpumpe hinter dem 16-Wege-Ventil fuer Zugabe/Spuelen/pH-Regelung) und lowflow_pumpe (Watson Marlow am Relais, nur an/aus).
   anolyte_pump:
     driver: longer_wt600
     address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01XVQG-if00-port0
@@ -132,7 +132,7 @@ devices:
     pin: 27                  # BCM 27 = Header-Pin 13 = Relaismodul 1
     inverted: true           # Low-Active wie der Gasswitcher an Messstand I (Rafael 25.11.2026)
     safe_state: "A"            # A = Messweg (Relais aus, spannungslos), B = Spuelweg (ANNAHME 19.11., im Labor pruefen)
-  lowflow_pumpe:               # Low-Flow-Pumpe, nur an/aus ueber GPIO 17 (kein Protokoll, keine Rate)
+  lowflow_pumpe:               # Low-Flow-Pumpe = Watson Marlow (Rafael 30.11.2026), nur an/aus ueber GPIO 17 (keine Rate)
     driver: raspi_gpio_relay_valve
     address: "GPIO17"
     pin: 17                  # BCM 17 = Header-Pin 11
@@ -526,11 +526,11 @@ experiments:
   # und Setpoint `gasrate` (Vorgabe 50 mL/min, 10 min). Das "dann zu" der Vorgabe ist seit 25.11.2026 raus (Rafael:
   # der Bronkhorst darf offen bleiben): das Routinenende stellt ihn ohnehin ganz auf (Zaehlerbetrieb, final_commands
   # im Treiber - Gasweg darf nie versperrt bleiben) und den Gashandler auf A.
-  # "Waehrenddessen Anolyte-Pumpe an auf Flussrate wie waehrend Experiment" = seit 30.11.2026 (Rafael) die WT600-2J
+  # "Waehrenddessen Anolyte-Pumpe an auf Flussrate wie waehrend Experiment" = seit 30.11.2026 (Rafael) NUR die WT600-2J
   # anolyte_pump: run_for_minutes mit `rate` mL/min ueber dieselben Minuten, das Routinenende stoppt sie (final_commands
-  # im Treiber). Dazu laeuft weiter die Low-Flow-Pumpe am Relais GPIO 17 (Pinbelegung 25.11.2026): hold_position B ueber
-  # dieselben Minuten, das Routinenende schaltet sie aus; sie kennt keine Rate. (pump1, die Dosierpumpe hinter dem
-  # 16-Wege-Ventil, laeuft NICHT mit.)
+  # im Treiber). Die Low-Flow-Pumpe (Relais GPIO 17) laeuft seit 30.11.2026 nachmittags NICHT mehr mit (Rafael: fuers
+  # Spuelen braucht es nur die WT600; bis dahin hold_position B ueber dieselben Minuten). pump1, die Dosierpumpe hinter
+  # dem 16-Wege-Ventil, laeuft ebenfalls NICHT mit.
   gas_spuelung:
     conditions:
     stopconditions:
@@ -540,7 +540,6 @@ experiments:
       rate: [float, mL/min]
     observables:
       - [gashandler, position, str, ""]
-      - [lowflow_pumpe, position, str, ""]
       - [anolyte_pump, speed_rpm, int, rpm]
       - [anolyte_pump, flow_ml_min, float, mL/min]
       - [mfc2, flow, float, mL/min]
@@ -548,7 +547,6 @@ experiments:
       - [mfc2, setpoint, float, mL/min]
     commands:
       - [gashandler, hold_position, [], { position: B, minutes: "{minutes}" }]
-      - [lowflow_pumpe, hold_position, [], { position: B, minutes: "{minutes}" }]
       - [anolyte_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
       - [mfc2, reset_counter, [], {}]
       - [mfc2, set_setpoint, [], { flow_ml_min: "{gasrate}" }]
