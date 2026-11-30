@@ -77,6 +77,20 @@ devices:
         carbonsaeure: 6
         leitsalz: 7
 
+
+  # 30.11.2026 Longer WT600-2J als Anolyt-Pumpe fuers Gashandling (Rafael: beim Gas-Spuelen laufen lassen, Rate wie im
+  # Experiment). Rein lesender Scan (tools/scan_pumpe.py) am Pi 2: Adapter BG01XVQG am Hub, 1200 Baud 8E1, Adresse 1.
+  # Schlauch wie an Messstand I angenommen (3,2 x 6,4 mm, 0,8883 mL/Umdrehung) - stimmt der Schlauch nicht, ist die
+  # Rate in mL/min entsprechend falsch; dann hier den Eintrag anpassen. Nicht zu verwechseln mit pump1 (BT100-1F,
+  # Dosierpumpe hinter dem 16-Wege-Ventil fuer Zugabe/Spuelen/pH-Regelung) und lowflow_pumpe (Relais, nur an/aus).
+  anolyte_pump:
+    driver: longer_wt600
+    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01XVQG-if00-port0
+    pump_address: 1
+    tubing: "3.2x6.4"
+    tubing_table:
+      3.2x6.4: 0.8883
+
   # Endress+Hauser Liquiline CM44x (zweites Geraet, Messstand II), Modbus RTU ueber FTDI-Adapter BG02Q3TM.
   # AM GERAET VERIFIZIERT 04.11.2026 14:20: antwortet bei 19200 Baud, 8E1, Adresse 247, Modus RTU
   # (Register 505 = 0), Byte order 1-0-3-2 (Register 506/507 Watchdog = 5,0 s). Klemmen am Modul 485MB:
@@ -227,6 +241,22 @@ experiments:
     commands:
       - [pump1, stop_pumping, [], {}]
       - [pump1, read_flow, [], {}]
+
+
+  # Anolyt-Pumpe (WT600-2J) allein 'minutes' Minuten mit 'rate' mL/min laufen lassen, dann Stopp - zum Nachsehen am
+  # Kopf, bevor sie im Gas-Ablauf mitlaeuft. Live: Drehzahl, daraus gerechnete Flussrate, Laufzustand.
+  test_anolyte_pumpe:
+    conditions:
+    stopconditions:
+    parameters:
+      rate: [float, mL/min]
+      minutes: [float, min]
+    observables:
+      - [anolyte_pump, speed_rpm, int, rpm]
+      - [anolyte_pump, flow_ml_min, float, mL/min]
+      - [anolyte_pump, running, bool, ""]
+    commands:
+      - [anolyte_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
 
   # Liquiline: alle 16 Modbus-Bloecke AI1-AI16 einmal lesen (Status Good/Bad/Not assigned, Einheit, Wert),
   # unabhaengig von liquiline/channels - zeigt, auf welchen Bloecken das Geraet Sensoren ausgibt.
@@ -496,24 +526,30 @@ experiments:
   # und Setpoint `gasrate` (Vorgabe 50 mL/min, 10 min). Das "dann zu" der Vorgabe ist seit 25.11.2026 raus (Rafael:
   # der Bronkhorst darf offen bleiben): das Routinenende stellt ihn ohnehin ganz auf (Zaehlerbetrieb, final_commands
   # im Treiber - Gasweg darf nie versperrt bleiben) und den Gashandler auf A.
-  # "Waehrenddessen Pumpe an" = die Low-Flow-Pumpe am Relais GPIO 17 (Pinbelegung 25.11.2026): hold_position B ueber
-  # dieselben Minuten, das Routinenende schaltet sie aus. Keine Rate - das Relais kennt nur an/aus. (pump1, die
-  # Dosierpumpe hinter dem 16-Wege-Ventil, laeuft NICHT mit.)
+  # "Waehrenddessen Anolyte-Pumpe an auf Flussrate wie waehrend Experiment" = seit 30.11.2026 (Rafael) die WT600-2J
+  # anolyte_pump: run_for_minutes mit `rate` mL/min ueber dieselben Minuten, das Routinenende stoppt sie (final_commands
+  # im Treiber). Dazu laeuft weiter die Low-Flow-Pumpe am Relais GPIO 17 (Pinbelegung 25.11.2026): hold_position B ueber
+  # dieselben Minuten, das Routinenende schaltet sie aus; sie kennt keine Rate. (pump1, die Dosierpumpe hinter dem
+  # 16-Wege-Ventil, laeuft NICHT mit.)
   gas_spuelung:
     conditions:
     stopconditions:
     parameters:
       gasrate: [float, mL/min]
       minutes: [float, min]
+      rate: [float, mL/min]
     observables:
       - [gashandler, position, str, ""]
       - [lowflow_pumpe, position, str, ""]
+      - [anolyte_pump, speed_rpm, int, rpm]
+      - [anolyte_pump, flow_ml_min, float, mL/min]
       - [mfc2, flow, float, mL/min]
       - [mfc2, counter, float, mLn]
       - [mfc2, setpoint, float, mL/min]
     commands:
       - [gashandler, hold_position, [], { position: B, minutes: "{minutes}" }]
       - [lowflow_pumpe, hold_position, [], { position: B, minutes: "{minutes}" }]
+      - [anolyte_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
       - [mfc2, reset_counter, [], {}]
       - [mfc2, set_setpoint, [], { flow_ml_min: "{gasrate}" }]
       - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
@@ -561,11 +597,12 @@ experiments:
     parameters:
       gasrate: [float, mL/min]
       minutes: [float, min]
+      rate: [float, mL/min]
       method: [str, ""]
       name: [str, ""]
       tags: [str, ""]
     observables:
     commands:
-      - [gas_spuelung, { gasrate: "{gasrate}", minutes: "{minutes}" }]
+      - [gas_spuelung, { gasrate: "{gasrate}", minutes: "{minutes}", rate: "{rate}" }]
       - [gas_messweg, {}]
       - [gc_messung, { method: "{method}", name: "{name}", tags: "{tags}" }]
