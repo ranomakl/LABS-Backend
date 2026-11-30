@@ -405,6 +405,8 @@ Zu 7 (Low-Flow-Pumpe):     OFFEN, zwei Punkte:
      ausschalten. Das passt nur, wenn die Rate an der Pumpe selbst fest eingestellt ist und im Experiment dieselbe
      gilt. Sonst ist dieser Teil der Anforderung noch nicht erfuellt.
   Weiter offen aus der Frage: soll die Pumpe auch waehrend gas_messweg / der GC-Messung laufen?
+  Nachtrag 30.11.: zu a) Rafael "ja passt" - im Gashandling laeuft nur die Low-Flow-Pumpe (gas_spuelung), pump1
+  (Dosierpumpe hinter dem 16-Wege-Ventil) laeuft nicht mit. b) bleibt offen.
 
 Zu 8 (ventil_waste, GPIO 22):   OFFEN. Was hinter der Frage steckt:
   a) Welche Stellung ist stromlos?  LABS kennt nur Relais aus (A) und Relais an (B). Wohin es dabei fliesst - Waste
@@ -419,6 +421,10 @@ Zu 8 (ventil_waste, GPIO 22):   OFFEN. Was hinter der Frage steckt:
   Teil a) laesst sich ohne Routine klaeren: am Ventil nachsehen, welcher Schlauch am stromlos offenen Anschluss
   haengt. Die Testroutine test_ventil_waste (B fuer 30 s, zurueck auf A) ist dafuer nur ein Vorschlag und NICHT
   angelegt. Bis c) geklaert ist, bleibt ventil_waste in keiner Routine und damit dauerhaft auf A.
+  ENTSCHEIDUNG Rafael 30.11. (spaeter am selben Tag): erstmal so lassen wie angenommen - A (Relais aus, Pin High) =
+  Waste, B (Relais an, Pin Low) = Phasentrenner; ventil_waste schaltet in keiner Routine und steht damit dauerhaft
+  auf Waste. Am Ventil nachgesehen ist das weiterhin nicht. Stimmt die Verschlauchung nicht, laeuft im Ruhezustand
+  alles zum Phasentrenner statt in den Abfall - beim ersten Lauf mit Fluessigkeit darauf achten.
 
 Zu 9 (Endzustand nach gasanalyse):   OFFEN, nicht eigens besprochen. Zwei Teile davon sind aber gedeckt:
   Gashandler A / alle Relais aus bei der Messung entspricht der Anforderung, und der offene Bronkhorst ist

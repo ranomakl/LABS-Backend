@@ -132,8 +132,9 @@ devices:
     address: "GPIO22"
     pin: 22                  # BCM 22 = Header-Pin 15
     inverted: true
-    safe_state: "A"            # A = Relais aus = spannungslose Stellung. ANNAHME 25.11.: A = Waste, B = Phasentrenner -
-                               # im Labor pruefen, welche Stellung das stromlose Ventil hat, und hier eintragen.
+    safe_state: "A"            # A = Relais aus (Pin High) = spannungslose Stellung = Waste, B = Relais an (Pin Low) =
+                               # Phasentrenner. Rafael 30.11.2026: erstmal so lassen (Annahme vom 25.11., am Ventil
+                               # noch nicht nachgesehen). Schaltet in keiner Routine, steht also dauerhaft auf Waste.
   microgc:
     driver: inficon_microgc_fusion
     enabled: false             # 25.11.2026: derselbe microGC wie an Messstand I (Rafael). Er hat die Link-Local-Adresse
