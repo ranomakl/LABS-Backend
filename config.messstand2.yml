@@ -549,3 +549,22 @@ experiments:
       - [microgc, load_method, [], { method_name: "{method}" }]
       - [microgc, run_method_named, [], { name: "{name}", tags: "{tags}" }]
       - [microgc, get_last_run_data, [], {}]
+
+  # Ganzer Gas-Ablauf in einer Routine (Rafael 30.11.2026): erst Reaktor spuelen (gas_spuelung), dann Wege auf
+  # Messung (gas_messweg), dann immer eine GC-Messung (gc_messung). Ruft die drei Routinen oben als Unterroutinen
+  # nacheinander auf - sie muessen in dieser Datei VOR gasanalyse stehen. Solange microgc enabled: false ist, wird
+  # gc_messung und damit auch gasanalyse beim Backend-Start uebersprungen.
+  gasanalyse:
+    conditions:
+    stopconditions:
+    parameters:
+      gasrate: [float, mL/min]
+      minutes: [float, min]
+      method: [str, ""]
+      name: [str, ""]
+      tags: [str, ""]
+    observables:
+    commands:
+      - [gas_spuelung, { gasrate: "{gasrate}", minutes: "{minutes}" }]
+      - [gas_messweg, {}]
+      - [gc_messung, { method: "{method}", name: "{name}", tags: "{tags}" }]
