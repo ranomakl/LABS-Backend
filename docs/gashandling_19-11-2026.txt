@@ -334,3 +334,99 @@ Offene Fragen an Rafael:
      Config steht nur die Annahme A = Waste. Gehoert es ueberhaupt zum Gas-Ablauf, und wann soll es umschalten?
      Vorschlag: Testroutine test_ventil_waste (set_position B, 30 s, zurueck auf A) zum Nachsehen.
   9. Endzustand nach gasanalyse: Gashandler A (Messweg), Bronkhorst ganz offen, Pumpe aus - so gewollt?
+
+
+11. Antworten auf die Fragen aus Abschnitt 10 - Stand 30.11.2026 (Rafael / Claude am PC)
+----------------------------------------------------------------------------------------
+Am PC durchgesprochen, nichts am Geraet getestet, kein Code und keine Config geaendert. Die Nummern sind die der
+Fragen in Abschnitt 10.
+
+Kurzfassung:   ERLEDIGT  3 (Gashandler B = Spuelweg), 5 (Spuelrate und -dauer), dazu "Bronkhorst zu"
+               OFFEN     1, 2, 4, 6, 7, 8, 9
+
+Wortlaut der Anforderung (Notiz Rafael, 30.11. zitiert):
+  "Gas-Spuelung vor der Reaktion -> Relais an (dafuer GPIO-Pin auf low oder); MFM Controller fuer 10 min auf
+   50 mL / min, dann zu (waehrenddessen Anolyte-Pumpe an auf Flussrate wie waehrend experiment!)"
+  "Wege aendern fuer Messung waehrend der Reaktion -> Relais off (GPIO-Pins high, oder?)"
+Beide "oder?" sind mit Ja beantwortet, siehe die Tabelle hier:
+
+Pinzustaende (Relaisplatine Low-Active, am 25.11. am Pi 2 getestet, Abschnitt 9):
+    Position   Relais            GPIO 27 (gashandler) / GPIO 22 (ventil_waste)   GPIO 17 (lowflow_pumpe)
+    A          aus (stromlos)    Pin HIGH                                         Pin LOW  = Pumpe aus
+    B          an  (angezogen)   Pin LOW (auf Masse)                              Pin HIGH = Pumpe an
+  Bei den beiden Relaismodulen sind "aus" und "High" dasselbe (inverted: true). Die Low-Flow-Pumpe haengt nicht an
+  einem Relaismodul und ist nicht invertiert. A ist bei allen dreien der Zustand, in den LABS von selbst geht
+  (Backend-Start, Ende jeder Routine, Stop).
+
+Zu 1 (microGC-Netz):       OFFEN, nicht besprochen.
+Zu 2 (GC-Methode):         OFFEN, nicht besprochen.
+
+Zu 3 (Gashandler: B = Spuelweg, A = Messweg?):   ERLEDIGT (Rafael 30.11.: abgehakt).
+  Die Frage hat drei Teile, nur der letzte war wirklich offen:
+    a) Was soll bei welchem Schaltzustand passieren?  Steht in der Anforderung: Spuelung = Relais an,
+       Messung = Relais off. Das ist die Vorgabe, keine Annahme von uns.
+    b) Schaltet Position B wirklich das Relais an?    Ja, am 25.11. am Pi 2 getestet (Relais klickt bei B).
+    c) Ist das Ventil so verschlaucht wie die Vorgabe sagt (stromlos offener Anschluss -> Messweg/GC, geschalteter
+       Anschluss -> Reaktor)?  Das ist reine Hardware und nicht aus dem Code ableitbar. Es wird beim ersten Lauf mit
+       Gas mitgeprueft. Waere es andersherum: in gas_spuelung und gas_messweg die Positionen tauschen, safe_state
+       bleibt A.
+  Damit ist auch "Position B = Spuelweg ist eine Annahme" aus den Abschnitten 4, 6 und 8 erledigt.
+
+Zu 4 (mfc2 mit Gas):       OFFEN, braucht einen Lauf mit aufgedrehtem Stickstoff (Test a in Abschnitt 9).
+
+Zu 5 (Spuelrate und -dauer):   ERLEDIGT. Die Anforderung nennt 10 min bei 50 mL/min. Beide Werte sind Parameter
+  (gasrate, minutes) von gas_spuelung und gasanalyse und werden beim Start so eingetragen.
+  "dann zu": passt so, wie es ist (Rafael 30.11.). Der Bronkhorst bleibt nach dem Spuelen offen, die Entscheidung
+  vom 25.11. gilt weiter (Commit 80f8193, kein "Setpoint 0" am Ende von gas_spuelung).
+
+Zu 6 (Wartezeit zwischen gas_messweg und gc_messung):   OFFEN. Warum die Frage ueberhaupt:
+  - Zwischen Gashandler und GC-Eingang liegt ein Stueck Leitung (Totvolumen). Direkt nach dem Umschalten steht
+    darin noch altes Gas: Spuelgas, Luft oder der Rest der letzten Messung.
+  - Der GC nimmt nur eine winzige Probe direkt an seinem Eingang. Startet er sofort, misst er dieses alte Gas und
+    nicht das, was aus dem Reaktor kommt.
+  - Faustregel: die Leitung drei- bis fuenfmal mit neuem Gas durchspuelen, bevor die Probe repraesentativ ist.
+  - Rechenbeispiel (NICHT am Aufbau gemessen): 1 m Schlauch mit 1,6 mm Innendurchmesser = rund 2 mL. Bei
+    50 mL/min ist das in wenigen Sekunden fuenfmal gespuelt, bei 5 mL/min dauert es etwa 2 Minuten.
+  - Der microGC saugt vor jeder Injektion selbst eine Weile Probe an (in der Methode eingestellt). Je nach
+    Einstellung deckt das einen Teil oder alles davon ab.
+  Test dafuer: zwei GC-Messungen direkt hintereinander. Zeigen beide dasselbe, braucht es keine Wartezeit. Weicht
+  die erste ab, kommt ein Warteschritt zwischen gas_messweg und gc_messung in die Routine gasanalyse.
+  Dazu gehoert: die Anforderung sagt "Messung WAEHREND DER REAKTION". gasanalyse macht Spuelen, Umschalten und
+  GC-Messung direkt hintereinander und startet selbst keine Reaktion; an Messstand II gibt es in LABS auch keine
+  Elektrolyse-Routine. Offen ist also, wie die Reaktion dazwischenkommt: ausserhalb von LABS gestartet, oder als
+  eigener Schritt bzw. Wartezeit zwischen Umschalten und Messung.
+
+Zu 7 (Low-Flow-Pumpe):     OFFEN, zwei Punkte:
+  a) Die Anforderung sagt "Anolyte-Pumpe an". In gas_spuelung laeuft an Messstand II die Low-Flow-Pumpe (GPIO 17,
+     seit 25.11.). Nirgends ist festgehalten, dass sie an Messstand II den Anolyten foerdert - das muss Rafael vom
+     Aufbau her bestaetigen. (Der Name anolyte_pump in LABS gehoert zur zweiten Longer WT600-2J an Messstand I; die
+     erste Version von gas_spuelung am 19.11. liess dort die dosing_pump mit einstellbarer Rate laufen.)
+  b) Die Anforderung sagt "auf Flussrate wie waehrend experiment". LABS kann die Low-Flow-Pumpe nur ein- und
+     ausschalten. Das passt nur, wenn die Rate an der Pumpe selbst fest eingestellt ist und im Experiment dieselbe
+     gilt. Sonst ist dieser Teil der Anforderung noch nicht erfuellt.
+  Weiter offen aus der Frage: soll die Pumpe auch waehrend gas_messweg / der GC-Messung laufen?
+
+Zu 8 (ventil_waste, GPIO 22):   OFFEN. Was hinter der Frage steckt:
+  a) Welche Stellung ist stromlos?  LABS kennt nur Relais aus (A) und Relais an (B). Wohin es dabei fliesst - Waste
+     oder Phasentrenner - haengt allein von der Verschlauchung ab. "A = Waste" in der Config ist nur eine Vermutung;
+     anders als beim Gashandler gibt die Anforderung hier nichts vor.
+  b) Warum das wichtig ist:  A ist der Ruhezustand (Backend-Start, Ende jeder Routine, Stop). Ist A in Wahrheit der
+     Phasentrenner, laeuft im Ruhezustand alles dorthin, was in den Abfall soll - oder umgekehrt geht Probe verloren.
+  c) Gehoert es zum Gas-Ablauf, und wann schaltet es?  Die Anforderung sagt fuer die Messung "Relais off
+     (GPIO-PINS high)", Mehrzahl: bei der Messung sind offenbar alle Relais aus, also auch ventil_waste. Das passt
+     zum jetzigen Stand (es steht dauerhaft auf A). Fuer das Spuelen steht nur "Relais an" in der Einzahl - ob
+     ventil_waste dort mitschalten soll, ist offen. Fachliche Frage an Rafael bzw. den Chemiker.
+  Teil a) laesst sich ohne Routine klaeren: am Ventil nachsehen, welcher Schlauch am stromlos offenen Anschluss
+  haengt. Die Testroutine test_ventil_waste (B fuer 30 s, zurueck auf A) ist dafuer nur ein Vorschlag und NICHT
+  angelegt. Bis c) geklaert ist, bleibt ventil_waste in keiner Routine und damit dauerhaft auf A.
+
+Zu 9 (Endzustand nach gasanalyse):   OFFEN, nicht eigens besprochen. Zwei Teile davon sind aber gedeckt:
+  Gashandler A / alle Relais aus bei der Messung entspricht der Anforderung, und der offene Bronkhorst ist
+  entschieden (zu 5). Bleibt die Pumpe (zu 7).
+
+Was als naechstes am Geraet zu tun ist (ersetzt die Liste "Naechste Tests" aus Abschnitt 9 nicht, ordnet sie):
+  1. microGC ans Netz, enabled: false entfernen, gc_messung einmal mit bekannter Methode (Fragen 1, 2).
+  2. gas_spuelung mit aufgedrehtem Stickstoff: mfc2 zeigt Fluss und Zaehler (Frage 4), dabei am Aufbau sehen, dass
+     das Gas bei Relais an durch den Reaktor geht (Frage 3 c).
+  3. Am Ventil Waste/Phasentrenner den stromlos offenen Anschluss nachsehen (Frage 8 a).
+  4. gasanalyse ganz durchlaufen lassen, danach eine zweite gc_messung direkt hinterher (Frage 6).
