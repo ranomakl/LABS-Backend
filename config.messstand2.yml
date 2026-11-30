@@ -137,12 +137,12 @@ devices:
                                # noch nicht nachgesehen). Schaltet in keiner Routine, steht also dauerhaft auf Waste.
   microgc:
     driver: inficon_microgc_fusion
-    enabled: false             # 25.11.2026: derselbe microGC wie an Messstand I (Rafael). Er hat die Link-Local-Adresse
-                               # 169.254.1.1 (kein DHCP). eth0 an Pi 2 ist "shared" (10.42.0.1/24, Knauer-Ventil
-                               # 10.42.0.103): fuer den GC braucht eth0 zusaetzlich eine 169.254.x.y-Adresse, und
-                               # Ventil + GC haengen ueber einen Switch an eth0. Sobald `ping 169.254.1.1` geht:
-                               # diese Zeile entfernen.
-    address: 169.254.1.1
+                               # 25.11.2026: derselbe microGC wie an Messstand I (Rafael). 30.11.2026 am Pi 2 gesehen:
+                               # er holt sich per DHCP eine Adresse vom "shared" eth0 (10.42.0.1/24), genau wie das
+                               # Knauer-Ventil (10.42.0.103) - nicht 169.254.1.1. Lease: MAC 70:85:c2:16:d9:db ->
+                               # 10.42.0.217. Status/Methoden/lastRun per HTTP geprueft. Aendert sich die Adresse,
+                               # steht die neue in `sudo cat /var/lib/NetworkManager/dnsmasq-eth0.leases`.
+    address: 10.42.0.217
     connect_timeout: 5.0        # TCP-Verbindungsaufbau-Timeout in s
     command_parameters:
       timeout: 10.0             # Antwort-Timeout pro Anfrage in s
@@ -489,8 +489,8 @@ experiments:
 
   # ===========================================================================================
   # Gashandling (Vorgabe 16.-20.11.2026; am 25.11.2026 von Messstand I hierher umgezogen) - docs/gashandling_19-11-2026.txt
-  # Ablauf im Labor: gas_spuelung -> gas_messweg -> gc_messung. Vorher in devices bei microgc die Zeile
-  # `enabled: false` entfernen, sonst fehlt gc_messung im Frontend (Geraet nicht verbunden).
+  # Ablauf im Labor: gas_spuelung -> gas_messweg -> gc_messung. microgc ist seit 30.11.2026 aktiv (10.42.0.217, s. devices);
+  # ist der GC beim Backend-Start nicht erreichbar, fehlt gc_messung im Frontend (Geraet nicht verbunden).
   # ===========================================================================================
   # Gas-Spuelung vor der Reaktion: Gashandler auf Spuelweg (B) und dort `minutes` lang halten, Bronkhorst Zaehler auf 0
   # und Setpoint `gasrate` (Vorgabe 50 mL/min, 10 min). Das "dann zu" der Vorgabe ist seit 25.11.2026 raus (Rafael:
@@ -553,8 +553,8 @@ experiments:
 
   # Ganzer Gas-Ablauf in einer Routine (Rafael 30.11.2026): erst Reaktor spuelen (gas_spuelung), dann Wege auf
   # Messung (gas_messweg), dann immer eine GC-Messung (gc_messung). Ruft die drei Routinen oben als Unterroutinen
-  # nacheinander auf - sie muessen in dieser Datei VOR gasanalyse stehen. Solange microgc enabled: false ist, wird
-  # gc_messung und damit auch gasanalyse beim Backend-Start uebersprungen.
+  # nacheinander auf - sie muessen in dieser Datei VOR gasanalyse stehen. Ist microgc beim Backend-Start nicht
+  # erreichbar, wird gc_messung und damit auch gasanalyse uebersprungen.
   gasanalyse:
     conditions:
     stopconditions:
