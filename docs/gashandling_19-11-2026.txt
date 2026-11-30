@@ -436,3 +436,49 @@ Was als naechstes am Geraet zu tun ist (ersetzt die Liste "Naechste Tests" aus A
      das Gas bei Relais an durch den Reaktor geht (Frage 3 c).
   3. Am Ventil Waste/Phasentrenner den stromlos offenen Anschluss nachsehen (Frage 8 a).
   4. gasanalyse ganz durchlaufen lassen, danach eine zweite gc_messung direkt hinterher (Frage 6).
+
+
+12. Erster Gaslauf an Messstand II - 30.11.2026 (am Pi, Rafael dabei)
+-----------------------------------------------------------------------
+Vorbereitung:
+  - microGC gefunden: er holt sich per DHCP vom "shared" eth0 des Pi 10.42.0.217 (nicht 169.254.1.1), Commit 09c96ee.
+    Status, Methodenliste und lastRun antworteten per HTTP, Backend: "Connected". Frage 1 damit erledigt.
+  - Zweite Pumpe fuers Gashandling: Rafael hat eine WT600-2J im USB-Hub stecken (er nennt sie "Watson Marlow"), sie
+    soll beim Gas-Spuelen als Anolyt-Pumpe mit Rate laufen. Lesender Scan: Adapter BG01XVQG, 1200 Baud, Adresse 1.
+    Als anolyte_pump angelegt, gas_spuelung hat jetzt den Parameter rate (mL/min), gasanalyse reicht ihn durch,
+    Testroutine test_anolyte_pumpe (Commit 227d5d1). Damit ist Frage 7 b (Rate wie im Experiment) erfuellt.
+    Treiber-Minimum 60 rpm = 53 mL/min beim angenommenen Schlauch 3,2x6,4: kleinere Raten laufen trotzdem mit 60 rpm.
+    rate 0 = Pumpe bleibt aus (der Treiber schickt bei Volumen 0 keinen Befehl).
+    pump1 (BT100-1F) bleibt die Dosierpumpe fuer Zugabe/Spuelen/pH; die Low-Flow-Pumpe (GPIO 17) laeuft weiter mit.
+
+Laeufe:
+  14:45 test_gasanalyse-1-28 (gasanalyse): gas_spuelung und gas_messweg liefen durch, gc_messung FAILED: der GC hat
+        loadMethod viermal mit HTTP 400 abgelehnt. Grund: seine Session "system-manager" war ungueltig
+        ("error.invalidSession"), um 14:38 beim Backend-Start hatte der Status noch HTTP 200 geliefert. Danach hat
+        der GC um ca. 14:50 neu gebootet; seine Session-Liste (GET /scm/sessions) enthielt danach nur noch
+        "fpgaModule:fpga4", keine system-manager-Session - sein eigener Start war unvollstaendig. Seit 15:00 antwortet
+        er nicht mehr (ausgeschaltet oder erneut im Start). Rafael: GC wird kurzfristig nicht gebraucht.
+        Folge: solange der GC beim Backend-Start keinen Status liefert, fehlen gc_messung UND gasanalyse (das
+        Frontend zeigt gasanalyse trotzdem an, der Start scheitert dann mit "Unknown experiment type").
+  14:57 pumptest-1-29 (test_anolyte_pumpe, rate 50, 0,5 min): Finished. Pumpe dreht sichtbar, rechtsherum, 60 rpm.
+  15:05 S_M_T-1-32 (gas_spuelung, gasrate 50, minutes 2, rate 50): Finished nach 2 min.
+        - LABS: SET_B an GPIO 27 (Gashandler) und GPIO 17 (Low-Flow-Pumpe) um 15:05:13, SET_A um 15:07:15, beide
+          quittiert; Pins danach wieder im Ruhezustand A (27 und 22 High, 17 Low).
+        - Bronkhorst: Setpoint auf Vollausschlag (50 mL/min) gesetzt, gemessener Fluss aber in 112 von 119 Abfragen
+          0, sonst bis ca. 0,2 mL/min; Zaehler am Ende ~0,002 mLn. Es ist also praktisch KEIN Gas geflossen.
+          Der Bronkhorst selbst hat jeden Befehl beantwortet (kein Retry). Entweder Stickstoff zu oder Gasweg
+          versperrt - zu klaeren. Frage 4 (mfc2 mit Gas) damit noch offen.
+        - Anolyt-Pumpe lief die ganzen 2 min mit 60 rpm (wegen rate 50).
+        Beobachtung Rafael am Aufbau: "Ventile haben nicht geschaltet" und "die Watson Marlow ist angelaufen".
+        Zur Pumpe: lief wegen rate 50, nicht grundlos; wer sie beim Spuelen nicht will, gibt rate 0 ein.
+        Zu den Ventilen: LABS hat geschaltet (Log), ob das Relais am Gashandler wirklich angezogen hat, muss am
+        Geraet nachgesehen werden (am 25.11. hat es bei B geklickt). Moeglich ist auch, dass das Relais schaltet,
+        aber der Gasweg dahinter nichts durchlaesst - das passt zu Fluss 0 am Bronkhorst.
+  15:08 Backend ueber "LABS beenden" gestoppt (Rafael).
+
+Offen nach heute:
+  - Warum kein Gasfluss (Flasche, Weg Flasche -> Bronkhorst -> Gashandler, Relais wirklich angezogen?).
+  - GC: warum seine system-manager-Session wegfaellt; am Geraet/Weboberflaeche nachsehen, ob er sauber hochkommt.
+    Danach Backend neu starten, damit gc_messung und gasanalyse wieder da sind.
+  - Schlauch der anolyte_pump bestaetigen (angenommen 3,2x6,4), sonst stimmt die mL/min-Angabe nicht.
+  - Weiterhin offen aus Abschnitt 11: 2 (GC-Methode), 6 (Wartezeit), 7 a (Anolyt-Pumpe auch bei Messung?), 8, 9.
