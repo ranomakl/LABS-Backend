@@ -9,7 +9,7 @@ log_level: info
 # 13.10.2026 Schrittmodus (docs/vorschlag_schrittmodus_frontend.md): true = nach jedem fertigen Experiment
 # anhalten (Paused); der naechste Schritt startet erst mit "Start Experiments", Senden startet nie etwas.
 # false = Warteschlange laeuft von selbst durch (Verhalten bis 13.10.). GEBAUT, aber im Labor NOCH NICHT
-# eingeschaltet (Entscheidung Rafael 13.10.); Aenderung wird erst mit dem naechsten Backend-Start wirksam.
+# eingeschaltet (Entscheidung 13.10.); Aenderung wird erst mit dem naechsten Backend-Start wirksam.
 step_mode: true
 
 ##### Valve positions #####
@@ -100,7 +100,7 @@ devices:
     # Messplan im Kreis misst (run_schedule_named ... streams: "alle"). Je Strom die Ventilstellungen, die
     # den Gasweg dieser Zelle zum GC oeffnen und die anderen schliessen. flush_s = Spuelzeit nach dem Umschalten.
     flush_s: 30
-    switch_after_s: 10       # Dummy: 10 s (ein Dummy-Lauf dauert nur ~40 s); echt 60 s. 27.10.2026 Variante B (Rafael): 60 s nach dem Start eines Laufs schon auf den
+    switch_after_s: 10       # Dummy: 10 s (ein Dummy-Lauf dauert nur ~40 s); echt 60 s. 27.10.2026 Variante B: 60 s nach dem Start eines Laufs schon auf den
                              # naechsten Gasstrom umschalten (Probenahme vorbei, Leitung spuelt waehrend der
                              # 7,6 min Trennung). 0 = wie vorher (erst vor dem Lauf umschalten + flush_s warten).
     streams:
@@ -322,7 +322,7 @@ experiments:
       - [mfc1, start_measuring, [], { interval: 1.0 }]
       - [dosing_pump, run_for_minutes, [], { rate: 100, minutes: "{minutes}" }]
 
-  # Schritt 8 mit Umwaelzen (13.10.2026, Wunsch Chemiker): Gas zaehlen, waehrend die Pumpe die
+  # Schritt 8 mit Umwaelzen (13.10.2026, Wunsch): Gas zaehlen, waehrend die Pumpe die
   # Fluessigkeit 'minutes' Minuten mit 'rate' mL/min umwaelzt. Zaehler auf 0, Fluss/Zaehler/Pumpe live,
   # am Ende stoppt die Pumpe. Frueher beenden mit "Stop Experiments". Technisch = kolbe_n2_spuelung,
   # eigener Name, damit der Schritt im Laborplan eindeutig ist. Durchgehender Pumpenlauf ueber mehrere
@@ -568,9 +568,9 @@ experiments:
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}" }]
       - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
-  # 02.11.2026 Zwei-Kammer-Zelle, EIN Versuch (ANFORDERUNGEN "1er-Versuch mit 2-Kammern", Antworten Rafael
+  # 02.11.2026 Zwei-Kammer-Zelle, EIN Versuch (ANFORDERUNGEN "1er-Versuch mit 2-Kammern", Antworten
   # 29.10./02.11.): wie kolbe_elektrolyse_gc, dazu ein zweiter Bronkhorst am Katholytgas (nur Zaehler/Fluss, kein
-  # Sollwert). Zuordnung seit 19.11.2026 (Rafael): mfc1 (MFM1) = Katholytgas, mfc3 (MFM3) = Anolytgas; vorher mfc1 = Anolyt, mfc2 = Katholyt.
+  # Sollwert). Zuordnung seit 19.11.2026: mfc1 (MFM1) = Katholytgas, mfc3 (MFM3) = Anolytgas; vorher mfc1 = Anolyt, mfc2 = Katholyt.
   # Dazu zweiter pH-Sensor ph_z2 (Liquiline CH3 = AI4) mit seiner Temperatur temperature_z2 (AI6 - am Geraet
   # unter Setup/Outputs/Modbus AI 6 auf CH3 Temperatur legen, sonst Status "Not assigned") und beide Pumpen:
   # dosing_pump am Katholyt mit `rate`, anolyte_pump am Anolyt mit `rate_anolyte` (Zuordnung der Pumpen =

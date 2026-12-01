@@ -4,7 +4,7 @@ Alle Routinen aus config.yml, die im Frontend unter "Routines" erscheinen, und w
 Faustregel: **kolbe_...** sind Versuchsschritte, **test_.../stop_...** sind Geraetetests (einzelnes Geraet
 pruefen, nicht fuer den Versuch). Ein Versuch = mehrere Schritte nacheinander, jeder Schritt eine Routine,
 im Schrittmodus je ein Klick auf "Start Experiments" (docs/ablauf_versuch_im_labor.md, Abschnitt 6).
-Wie die Konfigurationsdatei aufgebaut ist und wie man Routinen aendert: docs/yaml_fuer_chemiker.md.
+Wie die Konfigurationsdatei aufgebaut ist und wie man Routinen aendert: docs/yaml_erklaert.md.
 
 ## Elektrolyse - welche Routine fuer welchen Aufbau
 
@@ -70,7 +70,7 @@ war beim Backend-Start eines ihrer Geraete aus (Backend ueberspringt sie mit War
 ## Messstand II (zweiter Pi, config.messstand2.yml)
 
 Drehrichtung der Dosierpumpe pump1 bei allen Zugaben ueber das Ventil: `dosing: clockwise` in config.messstand2.yml.
-Seit 19.11.2026 `false` = nach links (Rafael); gilt fuer vorfuellen, ansatz, ph_regelung, zugabe, spuelen, dosiertest.
+Seit 19.11.2026 `false` = nach links; gilt fuer vorfuellen, ansatz, ph_regelung, zugabe, spuelen, dosiertest.
 
 Diese Uebersicht beschreibt Messstand I (config.yml). Messstand II hat eine eigene Konfiguration und eigene
 Routinen. Stand 06.11.2026: Geraetetests (`test_valve1_position`, `test_pump1_read`, `test_pump1_flow`,
@@ -83,9 +83,9 @@ Reaktionsloesung:
 | `spuelen` | volume (mL) | nur Wasser aus Port 1 |
 | `dosiertest` | volume (mL), repeats, pause (s) | mehrmals dasselbe Wasservolumen, zum Auswiegen |
 | `vorfuellen` | vol_wasser (mL), port_a..port_f (0 = ungenutzt, sechs Felder fuer Ports 2..7), vol_je_port (mL) | vor dem ersten Ansatz alle Schlaeuche fuellen: Wasser, dann je Port seine Chemikalie mit Spuelen; Auslauf ins Becherglas (10.11.2026) |
-| `ph_regelung` | ziel_ph, toleranz, vol_gross, vol_klein (mL), wartezeit_ph_messung (s), startvolumen, zielvolumen (mL) | pH in vier Schritten nach Vorgabe des Chemikers auf ziel_ph regeln, Flaschen fest aus config (dosing: ph_ports); im vierten Schritt halbiert jeder Seitenwechsel die Dose, und wirkt die erste Dose einer starken Flasche nicht (pH-Aenderung < 0,1), kommt einmalig die dreifache Dose (24.11.2026), dann mit Wasser auf das Zielvolumen auffuellen (11.11.2026) - in zehn Portionen mit pH-Messung und Nachregeln dazwischen (25.11.2026) |
+| `ph_regelung` | ziel_ph, toleranz, vol_gross, vol_klein (mL), wartezeit_ph_messung (s), startvolumen, zielvolumen (mL) | pH in vier Schritten nach fachlicher Vorgabe auf ziel_ph regeln, Flaschen fest aus config (dosing: ph_ports); im vierten Schritt halbiert jeder Seitenwechsel die Dose, und wirkt die erste Dose einer starken Flasche nicht (pH-Aenderung < 0,1), kommt einmalig die dreifache Dose (24.11.2026), dann mit Wasser auf das Zielvolumen auffuellen (11.11.2026) - in zehn Portionen mit pH-Messung und Nachregeln dazwischen (25.11.2026) |
 | `ansatz` | vol_leitsalz, vol_wasser, vol_carbonsaeure, vol_naoh (aequimolar, von Hand gerechnet) - Ports fest in der Config (Leitsalz 7, Carbonsaeure 6, NaOH 4) -, ziel_ph, toleranz, vol_gross, vol_klein (mL), wartezeit_ph_messung (s), zielvolumen (mL), pause_zugabe (s) | ganzer Ansatz in einem Lauf: feste Zugaben mit Spuelen, dann pH-Regelung wie ph_regelung, dann mit Wasser auf das Zielvolumen auffuellen (11.11.2026), seit 25.11.2026 in zehn Portionen mit pH-Kontrolle |
-| `ansatz_neu` | wie `ansatz` | wie `ansatz`, aber Reihenfolge der festen Zugaben Carbonsaeure -> Leitsalz (Na2SO4) -> Wasser -> NaOH (Rafael 23.11.2026); Reihenfolge im Feld `order` der Routine |
+| `ansatz_neu` | wie `ansatz` | wie `ansatz`, aber Reihenfolge der festen Zugaben Carbonsaeure -> Leitsalz (Na2SO4) -> Wasser -> NaOH (23.11.2026); Reihenfolge im Feld `order` der Routine |
 
 Beschreibung, Testreihenfolge fuers Labor, bekannte Grenzen und offene Fragen:
 `docs/messstand2_zugabe_06-11-2026.md`.

@@ -37,18 +37,18 @@ Umrechnung aus Konzentrationen (Blatt 2 der Exceltabelle) ist noch offen und kom
 Vor dem ersten Ventilschritt wird das Volumenbudget geprueft: passt Rezept + Spuelwasser nicht ins
 Zielvolumen, laeuft nichts an und der Lauf endet als Failed.
 
-pH-Regelung (11.11.2026, Vorgabe des Chemikers): vier Flaschen an festen Ventil-Ports (dosing: ph_ports -
+pH-Regelung (11.11.2026, fachliche Vorgabe): vier Flaschen an festen Ventil-Ports (dosing: ph_ports -
 Base stark/schwach, Saeure stark/schwach), vier Schritte in fester Reihenfolge stark/gross -> stark/klein ->
 schwach/gross -> schwach/klein. Richtung nach dem aktuellen pH (unter dem Ziel Base, ueber dem Ziel Saeure);
 gleiche Seite wie vor der letzten Dose = Schritt bleibt, Seite gewechselt = naechster Schritt, nie zurueck.
-Im letzten Schritt (schwach/klein) wird bei jedem weiteren Seitenwechsel die Dose halbiert (Rafael 24.11.2026),
+Im letzten Schritt (schwach/klein) wird bei jedem weiteren Seitenwechsel die Dose halbiert (24.11.2026),
 statt mit vol_klein hin und her zu pendeln - bis der pH im Zielfenster liegt. Aendert sich der pH nach der
-jeweils ersten Dose aus einer STARKEN Flasche um weniger als 0,1, kommt einmalig die dreifache Dose (Rafael
-24.11.2026; je starke Flasche hoechstens einmal).
+jeweils ersten Dose aus einer STARKEN Flasche um weniger als 0,1, kommt einmalig die dreifache Dose
+(24.11.2026; je starke Flasche hoechstens einmal).
 Jede Dose mit Spuelen, dann Wartezeit, dann wieder messen, bis der pH im Zielfenster liegt; danach mit Wasser
 auf das Zielvolumen auffuellen - in zehn Portionen (je 10 % der Auffuellmenge), nach jeder Portion Wartezeit und
 pH-Messung; liegt der pH nicht mehr im Fenster, regelt die Schleife mit ihrem aktuellen Zustand (Schritt, halbierte
-Dose) nach, dann die naechste Portion (Rafael 25.11.2026: beim Lauf vom 25.11. zog das Fuellwasser den pH von 9,8
+Dose) nach, dann die naechste Portion (25.11.2026: beim Lauf vom 25.11. zog das Fuellwasser den pH von 9,8
 auf 7,7, ohne dass es jemand gemessen haette). regulate_ph = nur Regelung + Auffuellen (Routine ph_regelung); add_recipe_ph =
 feste Zugaben + Regelung + Auffuellen (Routine ansatz). Abbruch (Failed): kein oder veralteter pH-Wert,
 Status nicht Good, Zielvolumen voll, Notbremse nach 40 Dosen. Die Schrittliste
@@ -79,7 +79,7 @@ OPTIONAL_KEYS = {"valve_timeout_s": 20.0,    # so lange darf das Ventil brauchen
                                              #   saeure_stark: p, saeure_schwach: p}; 0/fehlt = nicht vorhanden
                  "ansatz_ports": None,       # feste Zugaben des Ansatzes: {leitsalz: p, carbonsaeure: p}
                  "clockwise": True}          # Drehrichtung der Dosierpumpe bei JEDER Zugabe ueber das Ventil
-                                             #   (19.11.2026 Rafael: Messstand II nach links = false)
+                                             #   (19.11.2026: Messstand II nach links = false)
 
 
 class DosingSettings:
@@ -354,7 +354,7 @@ def plan_recipe(additions, settings: DosingSettings, target_volume_ml=None, paus
 
 
 class PhRegelung:
-    """pH-Regelung nach der Vorgabe des Chemikers (11.11.2026).
+    """pH-Regelung nach der fachlichen Vorgabe (11.11.2026).
 
     Vier Flaschen an festen Ports (dosing: ph_ports): Base stark, Base schwach, Saeure stark, Saeure schwach.
     Vier Schritte in fester Reihenfolge:
@@ -364,17 +364,17 @@ class PhRegelung:
       - Richtung nach dem aktuellen pH: unter dem Ziel Base (hebt), ueber dem Ziel Saeure (senkt).
       - Schritt: erste Dose 1; liegt der pH auf derselben Seite des Ziels wie vor der letzten Dose, bleibt der
         Schritt; hat er die Seite gewechselt (ueber-/unterschossen), naechster Schritt, hoechstens 4, nie zurueck.
-      - Im Schritt 4 (Rafael 24.11.2026): jeder weitere Seitenwechsel halbiert die Dose (vol_klein/2, /4, /8 ...),
+      - Im Schritt 4 (24.11.2026): jeder weitere Seitenwechsel halbiert die Dose (vol_klein/2, /4, /8 ...),
         gleiche Seite = Dose bleibt. Keine Untergrenze ausser der Notbremse max_additions; die Pumpe faehrt
         kleine Volumen mit min_rate_ml_min (choose_rate).
-      - Dreifache Dose (Rafael 24.11.2026): hat sich der pH nach der ERSTEN Dose aus einer starken Flasche (starke
+      - Dreifache Dose (24.11.2026): hat sich der pH nach der ERSTEN Dose aus einer starken Flasche (starke
         Base bzw. starke Saeure) um weniger als MIN_RESPONSE geaendert und die naechste Dose kommt aus derselben
         Flasche, wird sie einmalig verdreifacht. Danach normal weiter, auch wenn der pH wieder nicht reagiert.
       - Fehlt die Flasche der noetigen Staerke (Port 0), wird die andere Staerke derselben Richtung genommen.
-      - Abbruch nur, wenn Dose + Spuelmenge nicht mehr unter das Zielvolumen passen (Rafael 11.11.2026:
+      - Abbruch nur, wenn Dose + Spuelmenge nicht mehr unter das Zielvolumen passen (11.11.2026:
         keine "pH reagiert nicht"-Pruefung mehr, die war zu streng). Notbremse: max_additions Dosen.
     Nach erreichtem Ziel: fill_after -> mit Wasser auf target_volume_ml auffuellen (0 = nicht), und zwar in
-    FILL_PORTIONS Portionen (Rafael 25.11.2026): die Portion ist 1/FILL_PORTIONS der Auffuellmenge beim ersten
+    FILL_PORTIONS Portionen (25.11.2026): die Portion ist 1/FILL_PORTIONS der Auffuellmenge beim ersten
     Treffer und bleibt fuer den Lauf fest. Nach jeder Portion wait_s warten und messen; pH im Fenster -> naechste
     Portion, sonst weiter regeln wie oben (gleicher Schritt, gleiche Halbierung - kein Rueckweg zu grossen Dosen),
     jede Dose samt Spuelwasser geht vom Restwasser ab. Die letzte Portion ist der Rest. Zielvolumen voll und pH im
@@ -383,7 +383,7 @@ class PhRegelung:
     STAGES = (("stark", "gross"), ("stark", "klein"), ("schwach", "gross"), ("schwach", "klein"))
     MIN_RESPONSE = 0.1          # so viel muss sich der pH nach der ersten starken Dose mindestens aendern
     BOOST_FACTOR = 3            # sonst einmalig das Vielfache der Dose
-    FILL_PORTIONS = 10          # Auffuellen in so vielen Portionen, dazwischen pH messen (Rafael 25.11.2026)
+    FILL_PORTIONS = 10          # Auffuellen in so vielen Portionen, dazwischen pH messen (25.11.2026)
 
     def __init__(self, target_ph, tolerance, vol_gross, vol_klein, wait_s, target_volume_ml, start_volume_ml,
                  settings: DosingSettings, positions=None, max_additions=40):
@@ -637,7 +637,7 @@ class ValveDosingMixIn:
     def prepare_solution(self, vol_leitsalz=0.0, vol_wasser=0.0, vol_carbonsaeure=0.0, vol_naoh=0.0, target_ph=7.0,
                          tolerance=0.2, vol_gross=0.2, vol_klein=0.05, wait_s=30, target_volume=0, pause_s=0.0,
                          start_volume=0.0, title="Ansatz", order=ANSATZ_ORDER, **kwargs):
-        """Routine ansatz mit festen Ports (Rafael 11.11.2026): Leitsalz (dosing: ansatz_ports leitsalz) -> Wasser ->
+        """Routine ansatz mit festen Ports (11.11.2026): Leitsalz (dosing: ansatz_ports leitsalz) -> Wasser ->
         Carbonsaeure (ansatz_ports carbonsaeure) -> NaOH (ph_ports base_stark, aequimolar, von Hand gerechnet) ->
         wait_s -> pH-Regelung wie regulate_ph -> Auffuellen auf target_volume. Volumen 0 = Zugabe entfaellt.
         Im Frontend werden nur Volumina eingegeben, keine Ports.

@@ -1,11 +1,11 @@
 # Fernzugriff auf Messstand I ohne Monitor - Optionen und Bedenken (19.11.2026)
 
-Stand: Ueberlegung, **nichts davon ist eingerichtet**. Zusammenfassung des Gespraechs Rafael / Claude vom 19.11.2026.
+Stand: Ueberlegung, **nichts davon ist eingerichtet**. Zusammenfassung des Gespraechs vom 19.11.2026.
 
 ## Ausgangslage
 
 - Pi von Messstand I: `Raspberry-PI-MP-002`, WLAN "ufz-m2m", aktuell 141.65.150.197 (per DHCP, kann sich aendern).
-- Am Pi haengt kein Monitor. Die Chemiker muessen von ihren eigenen Rechnern aus arbeiten.
+- Am Pi haengt kein Monitor. Die Bediener muessen von ihren eigenen Rechnern aus arbeiten.
 - LABS wird bisher von Hand gestartet (Desktop-Symbol "LABS starten" oder per SSH `tools/labs_start.sh`).
 - Der Pi-Desktop (labwc/Wayland, Benutzer `pohlma` automatisch angemeldet) laeuft auch ohne Monitor.
 
@@ -17,7 +17,7 @@ Geraetestatus-Fenster zeigen. Dafuer braucht es entweder einen Desktop-Fernzugri
 (Autostart, Geraetestatus im Frontend).
 
 Empfehlung: Versuche im Browser fahren. Fuer den Desktop zuerst **VNC im Browser (noVNC)** ausprobieren, weil
-auf den PCs nichts installiert werden muss. Autostart ist vorerst zurueckgestellt (Entscheidung Rafael 19.11.).
+auf den PCs nichts installiert werden muss. Autostart ist vorerst zurueckgestellt (Entscheidung 19.11.).
 
 ## Die Wege im Vergleich
 

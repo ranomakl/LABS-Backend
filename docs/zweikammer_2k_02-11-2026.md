@@ -2,7 +2,7 @@
 
 Anforderung (ANFORDERUNGEN.txt, PRIO): "Versuchsablauf fuer 1er-Versuch mit 2 Kammern - so wie bisher, nur dass
 es einen zusaetzlichen pH-/Temperatur-Wert gibt, sowie einen zweiten MFM/Bronkhorst, der das bildende Gas im
-Katholyt misst." Antworten Rafael 29.10./02.11.: Katholytgas = **mfc2** (Bronkhorst 2) - **geaendert am 19.11.2026 (Rafael): Katholytgas = mfc1 (MFM1),
+Katholyt misst." Antworten 29.10./02.11.: Katholytgas = **mfc2** (Bronkhorst 2) - **geaendert am 19.11.2026: Katholytgas = mfc1 (MFM1),
 Anolytgas = mfc3 (MFM3)**, mfc2 wird in dieser Routine nicht mehr verwendet; zweiter pH-Sensor =
 **ph_z2** (Liquiline CH3 = Modbus AI4); zweite Temperatur ja, ueber **AI6**.
 

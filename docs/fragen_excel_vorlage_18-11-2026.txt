@@ -31,7 +31,7 @@ In der Vorlage ein Handeintrag ("adjust pH to planned pH"). In LABS ist vol_naoh
 Startmenge vor der pH-Regelung (Vorgabe: 1 M Carbonsaeure auf 100 mL -> 10 mL 10 M NaOH).
 
   Frage: Soll die Vorlage die äquimolare Menge selbst ausrechnen (Formel in B12 aus B23, B27 und 10 M),
-         damit LABS sie übernehmen kann? Oder trägt der Chemiker sie weiter von Hand in B12 ein?
+         damit LABS sie übernehmen kann? Oder trägt der Bediener sie weiter von Hand in B12 ein?
 
   Antwort: ____________________________________________________________________
 

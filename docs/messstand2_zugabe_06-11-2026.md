@@ -205,17 +205,17 @@ Labortest und bei den naechsten Bausteinen beachtet werden.
 
 ## 8. Entscheidungen und offene Fragen
 
-Mit Rafael am 06.11.2026 festgelegt:
+Am 06.11.2026 festgelegt:
 
 - Wasser liegt auf Port 1. Die uebrigen Ports sind frei waehlbar und stehen spaeter in der Konfiguration.
-- Die pH-Elektrode kommt an der Liquiline auf AI 1 (stellt Rafael am Geraet ein).
+- Die pH-Elektrode kommt an der Liquiline auf AI 1 (wird am Geraet eingestellt).
 - Der Reaktor steht auf einer Ruehrplatte, die von selbst laeuft; LABS steuert sie nicht.
 - Das Totvolumen wird gemessen; bis dahin gelten 0,5 mL aus der Anforderung.
 - pH-Schleife: vier Stufen wie in der Anforderung (stark/200 uL, stark/50 uL, schwach/200 uL,
   schwach/50 uL). Ist der Ziel-pH danach nicht erreicht, macht sie in der feinsten Stufe weiter, bis
   das Zielvolumen erreicht ist, und stoppt dann mit Meldung.
 
-Fragen an den Chemiker (fuer Rezept und pH-Schleife, nicht fuer diesen Baustein):
+Fachliche Fragen (fuer Rezept und pH-Schleife, nicht fuer diesen Baustein):
 
 1. Blatt 2 der Standard-Exceltabelle, damit die Volumenrechnung der Standardrechnung entspricht.
 2. Schritt "50 % des Loesungsmittels, wenn noch nicht erreicht": mit Wasser auffuellen, bis das Gefaess
@@ -239,8 +239,8 @@ Noch zu tun:
 ## 9. Routine `ansatz`: Loesung ansetzen und auf den Ziel-pH bringen (11.11.2026)
 
 Der ganze Ansatz in EINEM Lauf: feste Zugaben, dann die pH-Regelung aus Abschnitt 12, dann Auffuellen. Der
-Sinn des Ansatzes ist der Ziel-pH, darum ist er ein Parameter der Routine (Rafael, 10.11.2026). ALLE Ports
-stehen fest in der Config (Rafael, 11.11.2026): `dosing: ansatz_ports` (Leitsalz 7, Carbonsaeure 6) und
+Sinn des Ansatzes ist der Ziel-pH, darum ist er ein Parameter der Routine (10.11.2026). ALLE Ports
+stehen fest in der Config (11.11.2026): `dosing: ansatz_ports` (Leitsalz 7, Carbonsaeure 6) und
 `dosing: ph_ports` (NaOH = starke Base 4, Regelung). Im Frontend werden nur Volumina eingegeben.
 
 | Parameter | Einheit | Bedeutung |
@@ -274,7 +274,7 @@ geprueft, ob Dose + Spuelmenge noch hineinpassen. Jede Dose bringt die Spuelmeng
 
 **Noch nicht drin:** die Rezeptrechnung aus Konzentrationen (Blatt 2). Die Routine nimmt Volumina.
 
-**Variante `ansatz_neu` (Rafael, 23.11.2026):** dieselbe Routine, nur die festen Zugaben in anderer Reihenfolge:
+**Variante `ansatz_neu` (23.11.2026):** dieselbe Routine, nur die festen Zugaben in anderer Reihenfolge:
 Carbonsaeure -> Leitsalz (Na2SO4) -> Wasser, dann wie gehabt NaOH, Warten, pH-Regelung, Auffuellen. Gleiche
 Parameter und Ports wie `ansatz`. Technik: `prepare_solution` hat ein Feld `order` (Namen `leitsalz`, `wasser`,
 `carbonsaeure`, jeder genau einmal, mit Komma getrennt); `ansatz_neu` setzt es in der Config auf
@@ -337,7 +337,7 @@ Im Log und im Monitoring (`dosing_addition`) steht, welcher Port gerade gefuellt
 
 ## 12. Routine `ph_regelung`: pH in vier Schritten auf das Ziel bringen (11.11.2026)
 
-Nach der Vorgabe des Chemikers, besprochen mit Rafael am 11.11.2026. Die Regel in Textform mit Beispiel ab
+Nach der fachlichen Vorgabe, besprochen am 11.11.2026. Die Regel in Textform mit Beispiel ab
 Dose 1: docs/ph_schleife_vorschlag_11-11-2026.txt. Anlass: die Laeufe vom 10.11. (Erkenntnisse-Datei,
 Abschnitt 4-6), bei denen 200-uL-Dosen in beide Richtungen gependelt haben.
 
@@ -376,14 +376,14 @@ ueber dem Ziel Saeure). Liegt der pH auf derselben Seite des Ziels wie vor der l
 Hat er die Seite gewechselt (ueber- oder unterschossen): naechster Schritt, hoechstens 4, nie zurueck. Dose
 foerdern, Spuelen, `wartezeit_ph_messung`, wieder messen.
 
-**Schritt 4 halbiert (Rafael, 24.11.2026):** Ist Schritt 4 (schwach/`vol_klein`) erreicht und der pH wechselt
+**Schritt 4 halbiert (24.11.2026):** Ist Schritt 4 (schwach/`vol_klein`) erreicht und der pH wechselt
 noch einmal die Seite, wird die Dose halbiert (`vol_klein`/2, dann /4, /8 ...), gleiche Seite = Dose bleibt. So
 lange, bis der pH im Fenster liegt. Vorher pendelte die Regelung mit `vol_klein` hin und her. Es gibt keine
 Untergrenze fuer die Dose ausser der Notbremse 40 Dosen. Kleine Volumen faehrt die Pumpe mit der
 Mindestflussrate 0,0058 mL/min (6 uL dauern damit etwa 1 min). Werden die Dosen so klein, stimmen eher
 `vol_klein` oder die Konzentration der schwachen Flaschen nicht.
 
-**Dreifache Dose, wenn die erste starke Dose nicht wirkt (Rafael, 24.11.2026):** Aendert sich der pH nach der
+**Dreifache Dose, wenn die erste starke Dose nicht wirkt (24.11.2026):** Aendert sich der pH nach der
 jeweils ersten Dose aus der starken Base bzw. der starken Saeure um weniger als 0,1, und die naechste Dose
 kaeme wieder aus derselben starken Flasche, wird diese Dose einmalig verdreifacht (`vol_gross` x 3 bzw.
 `vol_klein` x 3). Je starke Flasche hoechstens einmal; danach geht es mit den normalen Dosen weiter, auch wenn
@@ -391,7 +391,7 @@ der pH wieder nicht reagiert. Die Schwelle 0,1 ist fest im Code (`PhRegelung.MIN
 Frontend-Parameter. Im Monitoring: "... - gleiche Seite, Schritt bleibt, pH nach der ersten starken Dose nur
 um 0.03 geaendert -> einmalig 3-fache Dose". Zaehlt im Volumenbudget wie jede Dose.
 
-**Auffuellen in Portionen (Rafael, 25.11.2026):** Das Fuellwasser verschiebt den pH. Lauf
+**Auffuellen in Portionen (25.11.2026):** Das Fuellwasser verschiebt den pH. Lauf
 ansatz_new-testtestest_MP_2-25 am 25.11.2026: Ziel 10 +- 0,3 mit pH 9,81 getroffen, dann 13 mL Wasser in einem
 Stueck auf 37 mL Loesung - der pH fiel waehrend der 135 s Auffuellen stetig auf 7,71 (Rohwerte der Liquiline im
 Backend-Log), ohne dass es jemand gemessen haette. Reine Verduennung erklaert davon etwa 0,15; der Rest ist das
@@ -403,7 +403,7 @@ aufgefuellt:
    fuer den Lauf.
 2. Eine Portion Wasser, `wartezeit_ph_messung` warten, messen.
 3. pH im Fenster -> naechste Portion. pH nicht im Fenster -> die Regelung macht mit ihrem Zustand von vorher weiter
-   (gleicher Schritt, gleiche Halbierung; kein Rueckweg zu grossen Dosen - gewollt, Rafael 25.11.2026: "bei den
+   (gleicher Schritt, gleiche Halbierung; kein Rueckweg zu grossen Dosen - gewollt, 25.11.2026: "bei den
    kleinen Schritten am Ende bleiben"), bis der pH wieder im Fenster liegt, dann die naechste Portion.
 4. Jede Nachdose kostet Dose + Spuelmenge, das geht vom Restwasser ab; die letzte Portion ist der Rest. Es werden
    also bis zu zehn Portionen, bei Nachdosen weniger.
@@ -422,21 +422,21 @@ einmal pur messen (erste Messung am 25.11. vor jeder Zugabe lag bei pH 5,5), ggf
 `wartezeit_ph_messung`, weil die Drift langsam ist.
 
 **Abbruch als Failed mit Meldung:** Zielvolumen voll, Ziel-pH nicht erreicht (einzige fachliche Grenze; die
-"pH reagiert nicht"-Pruefung wurde am 11.11. auf Wunsch von Rafael entfernt, sie war zu streng). Kein
+"pH reagiert nicht"-Pruefung wurde am 11.11. auf Wunsch entfernt, sie war zu streng). Kein
 pH-Wert (bis 15 s wird gewartet, die Liquiline laeuft im selben Moment erst an), Wert aelter als 15 s, Status
 nicht "Good". Mehr als 40 Dosen.
 
 **Im Monitoring** `dosing_addition` je Dose, z.B. "Dose 3, Schritt 2: starke Saeure 50 uL (Port 3, pH 10.60,
 Ziel 9) - Seite gewechselt, naechster Schritt". `ph_additions` zaehlt die Dosen, `ph_value` ist die Kurve.
 
-**Bekannte Grenze:** Die Regel kennt keinen Rueckweg zu groesseren Dosen (bewusst, Rafael 11.11.2026,
+**Bekannte Grenze:** Die Regel kennt keinen Rueckweg zu groesseren Dosen (bewusst, 11.11.2026,
 Variante 1). Das fruehere Pendeln mit `vol_klein` in Schritt 4 ist seit dem 24.11.2026 durch das Halbieren
 ersetzt (siehe oben).
 
 Technik: `PhRegelung` und `regulate_ph` in valve_dosing.py. Dieselbe Regelung steckt in `ansatz`
 (Abschnitt 9). Tests: PhRegelungTests in backend/test/test_valve_dosing.py.
 
-**Aenderungswunsch (Rafael, 11.11.2026, am Geraet, erster Lauf abgebrochen):** `startvolumen` soll das Volumen
+**Aenderungswunsch (11.11.2026, am Geraet, erster Lauf abgebrochen):** `startvolumen` soll das Volumen
 sein, das aufgefuellt werden soll, nicht das, was schon im Gefaess ist. Heute steht in config.messstand2.yml
 (Kommentar zu `ph_regelung`), in der Parameterliste oben und in routinen_uebersicht.md noch "was schon im
 Gefaess ist"; Treiber (`start_volume` in regulate_ph), Konfig und Doku entsprechend umstellen.

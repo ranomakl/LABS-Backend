@@ -100,7 +100,7 @@ class GashandlingConfigTests(unittest.TestCase):
     def test_spuelung_haelt_spuelweg_und_pumpe_so_lange_wie_gespuelt_wird(self):
         # Das Routinenende stellt die Relais auf safe_state A. Damit Spuelweg und Pumpe waehrend der ganzen Spuelung
         # an bleiben, werden beide mit hold_position ueber `minutes` gehalten, nicht mit set_position.
-        # Bronkhorst: Zaehler 0, Setpoint gasrate, messen - KEIN "Setpoint 0" am Ende mehr (Rafael 25.11.2026:
+        # Bronkhorst: Zaehler 0, Setpoint gasrate, messen - KEIN "Setpoint 0" am Ende mehr (25.11.2026:
         # darf offen bleiben; das Routinenende oeffnet ihn ohnehin ganz). pump1 laeuft nicht mit, kein `rate`.
         spuelung = _config("config.messstand2.yml")["experiments"]["gas_spuelung"]
         self.assertEqual(set(spuelung["parameters"]), {"gasrate", "minutes"})
@@ -144,7 +144,7 @@ class GashandlingConfigTests(unittest.TestCase):
             self.assertEqual(pin.pin.state, aus, name)
 
     def test_messstand_i_ohne_gashandling_mfc2_deaktiviert(self):
-        # 25.11.2026 (Rafael): Gashandling komplett aus Messstand I raus; mfc2 (Bronkhorst 2) haengt jetzt am Pi 2 und
+        # 25.11.2026: Gashandling komplett aus Messstand I raus; mfc2 (Bronkhorst 2) haengt jetzt am Pi 2 und
         # bleibt in config.yml nur deaktiviert stehen. Die Dummy-Config behaelt mfc2 aktiv (Entwicklung ohne Geraete).
         for path in ("config.yml", "config.dummy.yml"):
             config = _config(path)

@@ -1,7 +1,7 @@
 pH-Regelung (Routinen ph_regelung und ansatz) - Erklaerung und wo es im Code steht
 ====================================================================================
 
-Stand 11.11.2026, nach der Vorgabe des Chemikers, mit Rafael abgestimmt. Die Flaschen haengen fest an
+Stand 11.11.2026, nach der fachlichen Vorgabe, abgestimmt. Die Flaschen haengen fest an
 den Ventil-Ports und stehen in der Konfiguration, nicht im Frontend.
 
 
@@ -117,7 +117,7 @@ Die neue Regel merkt sich, dass eine Dose zu gross war, und nimmt sie nie wieder
 
 Was die Regel NICHT kann: Springt selbst vol_klein der schwachen Flasche noch ueber das Ziel, pendelt es
 in Schritt 4, bis es trifft oder nach 40 Dosen abbricht. Dann vol_klein kleiner oder die schwache Flasche
-verduennen. Einen Rueckweg zu groesseren Dosen gibt es bewusst nicht (Variante 1, Rafael 11.11.2026).
+verduennen. Einen Rueckweg zu groesseren Dosen gibt es bewusst nicht (Variante 1, 11.11.2026).
 
 Im Monitoring steht je Dose (dosing_addition), z.B.:
   "Dose 3, Schritt 2: starke Saeure 50 uL (Port 5, pH 10.40, Ziel 9) - Seite gewechselt, naechster Schritt"
@@ -164,5 +164,5 @@ backend/test/test_valve_dosing.py
 
 Lauf am PC gegen die Dummys (11.11.2026): ph_regelung Ziel 7 sofort fertig und auf 20 mL aufgefuellt;
 Ziel 9 lief bis zum vollen Zielvolumen, weil der Dummy-pH sich nicht bewegt (die "reagiert nicht"-Pruefung
-ist seit 11.11. nachmittags auf Wunsch von Rafael raus, Abbruch nur ueber das Zielvolumen). Die Schritte
+ist seit 11.11. nachmittags auf Wunsch raus, Abbruch nur ueber das Zielvolumen). Die Schritte
 2 bis 4 sind nur mit der Attrappe in den Tests pruefbar, am Geraet noch nicht gelaufen.

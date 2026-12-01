@@ -1,15 +1,15 @@
 pH-Schleife - Regel fuer die Routine ph_regeln (11.11.2026)
 ============================================================
 
-Nach der Vorgabe des Chemikers (Mail an Rafael, Zitat unten), besprochen mit Rafael am 11.11.2026.
+Nach der fachlichen Vorgabe (Mail, Zitat unten), besprochen am 11.11.2026.
 Gebaut am 11.11.2026: backend/drivers/valve_dosing.py (PhRegelung, regulate_ph, add_recipe_ph), Routinen
 ph_regelung und ansatz in config.messstand2.yml. Die Flaschen stehen FEST in der Config (dosing: ph_ports),
-nicht im Frontend (Rafael): Port 1 Wasser, 2 Saeure schwach, 3 Base schwach, 4 Base stark, 5 Saeure stark,
+nicht im Frontend: Port 1 Wasser, 2 Saeure schwach, 3 Base schwach, 4 Base stark, 5 Saeure stark,
 6 Carbonsaeure, 7 Leitsalz (so angesteckt am 11.11.2026). Grundlage: die Laeufe vom 10.11.2026 (docs/messstand2_erkenntnisse_10-11-2026.txt,
 Abschnitt 4-6), bei denen feste 200-uL-Dosen in beide Richtungen gependelt sind (pH 2,5 <-> 11).
 
 
-0. Vorgabe des Chemikers (Wortlaut, gekuerzt)
+0. Fachliche Vorgabe (Wortlaut, gekuerzt)
 ---------------------------------------------
 
   "wir haben jeweils eine starke und eine schwache Saeure und Base. Je nachdem ob der pH steigen oder
@@ -68,7 +68,7 @@ Abschnitt 4-6), bei denen feste 200-uL-Dosen in beide Richtungen gependelt sind 
   WENN auch 0:     ABBRUCH "keine Flasche fuer <richtung>"   (wird schon vor dem Start geprueft)
 
   # 4. Sicherheit
-  (keine "pH reagiert nicht"-Pruefung - auf Wunsch von Rafael 11.11.2026 entfernt, war zu streng)
+  (keine "pH reagiert nicht"-Pruefung - auf Wunsch 11.11.2026 entfernt, war zu streng)
   WENN zielvolumen > 0 UND dose + spuelmenge > zielvolumen - startvolumen - bisher gefoerdert:
       ABBRUCH "Zielvolumen voll, Ziel-pH nicht erreicht"
   WENN das die 41. Dose waere:
@@ -101,7 +101,7 @@ Ziel 9, Toleranz 0,2, vol_gross 200 uL, vol_klein 50 uL, Start pH 4,0. Werte erf
   Zum Vergleich 10.11. (nur stark/gross in beide Richtungen): 10 Dosen, 22,5 mL Wasser, Abbruch.
 
 Faellt der pH in Schritt 4 weiter hin und her, bleibt es bei schwach/klein, bis es trifft oder nach
-40 Dosen abbricht (kein Rueckweg - bewusst so, Variante 1, Rafael 11.11.2026). Dann ist vol_klein zu gross oder die schwache Flasche zu konzentriert - beim naechsten
+40 Dosen abbricht (kein Rueckweg - bewusst so, Variante 1, 11.11.2026). Dann ist vol_klein zu gross oder die schwache Flasche zu konzentriert - beim naechsten
 Lauf kleiner einstellen bzw. verduennen.
 
 

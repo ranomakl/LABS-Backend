@@ -1,6 +1,6 @@
 # Messstand II - Elektrolyse, Einkammertest (01.12.2026)
 
-Rafael (01.12.2026): An Messstand II soll auch die Elektrolyse laufen, als Einkammertest. Alle Geraete sind
+Vorgabe (01.12.2026): An Messstand II soll auch die Elektrolyse laufen, als Einkammertest. Alle Geraete sind
 da, die Logik kommt von Messstand I (kolbe_elektrolyse_ph / kolbe_elektrolyse_gc in config.yml). Pumpe ist
 die WT600, Gas wird mitgezaehlt, der microGC misst durchgehend mit.
 

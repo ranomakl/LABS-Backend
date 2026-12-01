@@ -24,7 +24,7 @@ danach 2 und 5 (Sicherheit, Genauigkeit), 6 ist eine Entscheidung.
      psu1 = Hub 2.4.2, psu2 = Hub 2.1, psu3 = Hub 2.2.1. USB-Stecker NICHT umstecken.
    - Hintergrund: das neue 3x-Backend lief am 26.10. nur mit Dummys.
 
-ZUORDNUNG GERAETE <-> ZELLEN (Etiketten von Rafael, 27.10.)
+ZUORDNUNG GERAETE <-> ZELLEN (Etiketten, 27.10.)
    - Bronkhorst: BESTAETIGT nach Seriennummer. Etikett 1 = mfc1 (M18212352B, 50), Etikett 2 = mfc2
      (M18212352C, 50), Etikett 3 = mfc3 (M18216421B, 20). Bronkhorst haben kein Display.
    - Netzteile: BESTAETIGT 12:05. Kaesten haben kein Display, deshalb Kasten "2" ausgeschaltet und LABS
@@ -97,7 +97,7 @@ ZWISCHENSTAND 12:15 (vor der Pause)
 ANOLYT-PUMPE (zweite WT600-2J), 13:20
    - Adapter BG01W2OJ jetzt an Hub 2.2.3. Lese-Scan: 1200 Baud 8E1, Adresse 1, 10/10 Antworten -> das
      Antwortproblem vom 06.10. ist weg (vermutlich Masse jetzt dran).
-   - Meldet "laeuft, 60 rpm, Richtung 1", Kopf dreht sich laut Rafael aber nicht -> erst der echte
+   - Meldet "laeuft, 60 rpm, Richtung 1", Kopf dreht sich laut Angabe aber nicht -> erst der echte
      Startbefehl aus dem Backend zeigt, ob sie foerdert.
    - Eingetragen in config.yml: Geraet anolyte_pump (Schlauch 3.2x6.4 = ANNAHME) + Routinen
      test_anolyte_speed (rpm) / stop_anolyte.
@@ -145,7 +145,7 @@ ANOLYT-PUMPE AM GERAET, 14:34         [BESTANDEN]
      Gilt ab dem naechsten Backend-Neustart.
 
 GASWECHSLER VARIANTE B, 15:35          [UMGESETZT, Dummy-Durchlauf OK]
-   - Entscheidung Rafael: 60 s nach dem Start eines GC-Laufs schon auf den naechsten Gasstrom umschalten
+   - Entscheidung: 60 s nach dem Start eines GC-Laufs schon auf den naechsten Gasstrom umschalten
      (config.yml microgc switch_after_s: 60). Naechster Lauf ohne Umschalten/Spuelzeit.
    - Gilt ab dem naechsten Backend-Neustart. Morgen im Log pruefen: Zeile "Probenahme vorbei - Ventile
      schon auf Gasstrom ..." ~60 s nach "wird gestartet", und der Folgelauf startet ohne "dann 30 s spuelen".

@@ -1,5 +1,5 @@
 # -*- test-case-name: backend.test.test_microgc_abschlussmessung -*-
-"""GC-Abschlussmessung (16.10.2026, Wunsch Rafael): Nach dem Ende der Elektrolyse (until_minutes) und
+"""GC-Abschlussmessung (16.10.2026, Wunsch): Nach dem Ende der Elektrolyse (until_minutes) und
 nach dem letzten planmaessigen Lauf misst der microGC noch EINMAL ('<prefix>_Ende <t> min'); erst
 danach ist der Messplan 'finished' und das Experiment endet. Ohne Geraet: _schedule_run wird durch ein
 Fake-Deferred ersetzt (der Test beendet jeden Lauf selbst), die Zeit ueber schedule.t0 gestellt.

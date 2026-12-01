@@ -17,6 +17,6 @@
            (Probenschleife gefuellt und Injektion erfolgt)? Laut Methode/Handbuch oder gemessen?
         2. Sollen wir auf Variante B umstellen, oder reichen bei 21 min Abstand je Zelle die 30 s
            Wartezeit von Variante A (Empfehlung Backend: A beibehalten)?
-        ENTSCHIEDEN 27.10. (Rafael): Variante B mit 60 s. Umgesetzt: config.yml microgc switch_after_s: 60,
+        ENTSCHIEDEN 27.10.: Variante B mit 60 s. Umgesetzt: config.yml microgc switch_after_s: 60,
         Treiber inficon_microgc_fusion._preswitch_stream. Dummy-Durchlauf OK. Ab naechstem Backend-Neustart.
   - [ ] Anmerkungen: Es wird für alle 3 der pH-Wert gemessen, aber nur für 1 die Leitfähigkeit

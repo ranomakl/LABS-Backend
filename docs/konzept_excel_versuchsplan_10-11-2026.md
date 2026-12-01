@@ -1,7 +1,7 @@
 # Konzept: Excel-Versuchsplan in LABS einlesen und am Ende befuellen (10.11.2026)
 
-Anforderung (Rafael, 10.11.2026, schon in "Anforderungen ab 08.10": "die Excel file soll uebernommen werden
-koennen"): Die Chemiker planen jeden Versuch in einer Excel-Vorlage und tragen am Ende die Messwerte von Hand
+Anforderung (10.11.2026, schon in "Anforderungen ab 08.10": "die Excel file soll uebernommen werden
+koennen"): Im Labor plant man jeden Versuch in einer Excel-Vorlage und traegt am Ende die Messwerte von Hand
 nach. LABS soll die Datei entgegennehmen, die Routinenparameter daraus vorbelegen und nach dem Lauf die
 Messwerte in die Datei schreiben. Noch nichts gebaut; dieses Papier ist die Grundlage fuer die Umsetzung am PC.
 
@@ -56,11 +56,11 @@ speichern, erneut hochladen".
 
 ## 4. Zielablauf
 
-1. Chemiker fuellt die Vorlage wie bisher in Excel aus, speichert sie.
+1. Bediener fuellt die Vorlage wie bisher in Excel aus, speichert sie.
 2. Im Frontend beim Anlegen eines Runs: "Versuchsplan (.xlsx) hochladen". Das Frontend prueft Vorlagenversion,
    liest die Zellen laut Zuordnungsdatei und zeigt eine Tabelle: Zelle, Bezeichnung, gelesener Wert, Ziel-
    parameter, Routine. Nicht zuordenbare Werte werden angezeigt und mitgespeichert, aber nicht gesendet.
-3. Das Routinenformular wird vorbelegt. Der Chemiker prueft, aendert bei Bedarf, drueckt Start. Kein Autostart.
+3. Das Routinenformular wird vorbelegt. Der Bediener prueft, aendert bei Bedarf, drueckt Start. Kein Autostart.
 4. Die Datei wird mit dem Run gespeichert (Frontend-Datenbank oder Upload-Ordner, Dateiname + Run-ID).
 5. Nach dem Lauf: "Versuchsplan befuellen". Das Frontend holt die Messwerte im Zeitraster vom Backend (neuer
    Endpunkt, Abschnitt 6), schreibt sie in eine KOPIE der Datei (`<name>_LABS.xlsx`) und bietet sie zum
@@ -102,7 +102,7 @@ Messstand II, Ansetzen der Loesung (Routine `ansatz`, docs/messstand2_zugabe_06-
 | `Setup_parameter!B26` | pH value | - | Ziel-pH der pH-Schleife | Baustein noch nicht gebaut |
 
 Die Vorlage rechnet die Saeuren mit festem Verhaeltnis 3:8:1 (Hinweis in D6:D8), obwohl B22 ein frei
-eingebbares Verhaeltnis enthaelt. Das ist ein Punkt fuer die Chemiker, nicht fuer LABS; LABS nimmt die Werte
+eingebbares Verhaeltnis enthaelt. Das ist ein Punkt fuer das Labor, nicht fuer LABS; LABS nimmt die Werte
 aus B6:B8 so, wie Excel sie ausgerechnet hat.
 
 ## 6. Zuordnung LABS -> Vorlage (Ausgabe nach dem Lauf)
@@ -207,7 +207,7 @@ der Zuordnung). Jede Einheit wird gegen die Einheit der Routine aus `experiment_
 | Stufe | Inhalt | Ergebnis | Aufwand |
 |---|---|---|---|
 | 0 | Kommandozeilenwerkzeug `tools/excel_lesen.py <datei.xlsx> [zuordnung.yml]`: liest die Vorlage, zeigt Zelle/Wert/Parameter als Tabelle, meckert bei fehlender Version oder fehlenden Werten | zeigt in einer Stunde, ob die Zuordnung traegt; dient spaeter als Testbasis | halber Tag |
-| 1 | Frontend: Upload beim Anlegen eines Runs, Anzeige der gelesenen Werte, Ablage der Datei zum Run | Chemiker sieht, was LABS gelesen hat | halber bis ein Tag |
+| 1 | Frontend: Upload beim Anlegen eines Runs, Anzeige der gelesenen Werte, Ablage der Datei zum Run | Bediener sieht, was LABS gelesen hat | halber bis ein Tag |
 | 2 | Vorbelegen des Routinenformulars, Routinenwahl nach Zellen (Kammern), Einheitenpruefung | kein Abtippen mehr | halber bis ein Tag |
 | 3 | Backend-Endpunkt `run_table` (Variante A), Frontend befuellt die Kopie, Download; Ablage im Laufordner | `Exp_protocol` automatisch gefuellt | ein bis zwei Tage |
 | 4 | Spaeter: `ansatz` aus `Exp_preparation`, NaOH-Verbrauch aus der pH-Schleife zurueckschreiben | Messstand II angebunden | nach der pH-Schleife |
@@ -226,4 +226,4 @@ fuer Stufe 3 ein beliebiger alter Laufordner unter logs/ (values.json + lauf.jso
 - **Ein Excel, viele Laeufe:** die Zuordnung ueber `versuch` muss eindeutig sein; gleicher Versuchsname an
   zwei Tagen ist heute schon moeglich.
 - **Schreibende Excel-Bibliothek** verliert Diagramme und manche Formatierungen. Darum nur in eine Kopie
-  schreiben; das Original bleibt beim Chemiker.
+  schreiben; das Original bleibt beim Bediener.

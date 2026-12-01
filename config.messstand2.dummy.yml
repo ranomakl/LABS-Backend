@@ -57,20 +57,20 @@ devices:
     dosing:
       valve: valve1
       water_port: 1            # Wasser gehoert an Port 1: dorthin faehrt das Ventil beim Backend-Start
-      dead_volume_ml: 1.0      # 24.11.2026 Rafael: 1,0 mL (nach 20 cm 1,6-ID-Schlauch entfernt erst 0,9, dann auf 1,0 hochgesetzt). Spuelmenge = 1,5 x = 1,5 mL. Vorher 1,25 (23.11.), 2,0 (11.11.), 1,5, 1,85
+      dead_volume_ml: 1.0      # 24.11.2026: 1,0 mL (nach 20 cm 1,6-ID-Schlauch entfernt erst 0,9, dann auf 1,0 hochgesetzt). Spuelmenge = 1,5 x = 1,5 mL. Vorher 1,25 (23.11.), 2,0 (11.11.), 1,5, 1,85
       flush_factor: 1.5        # Spuelmenge = 1,5 x Totvolumen (Anforderung: 1- bis 2-fach)
-      min_rate_ml_min: 0.0058  # 19.11.2026 Rafael: Schlauch jetzt 1,02 x 0,86 mm, Kopf DG 6 Rollen. Handbuch S. 4:
+      min_rate_ml_min: 0.0058  # 19.11.2026: Schlauch jetzt 1,02 x 0,86 mm, Kopf DG 6 Rollen. Handbuch S. 4:
       max_rate_ml_min: 5.8     #   5,8 uL/min bis 5,8 mL/min (Longer empfiehlt 20-80 % davon = 1,2-4,6 mL/min).
                                #   Schlauch-ID 1.02 ist AM GERAET eingestellt (System Setting > Pump head & Tube) -
                                #   LABS schickt nur mL/min, die Umrechnung macht die Pumpe. Vorher 1,65 mm: 0,018-18, getestet bis 5.
       min_dose_seconds: 10     # kleine Volumen so langsam, dass die Pumpe mindestens 10 s laeuft
-      clockwise: false         # 19.11.2026 Rafael: Dosierpumpe dreht bei allen Zugaben ueber das Ventil nach LINKS
+      clockwise: false         # 19.11.2026: Dosierpumpe dreht bei allen Zugaben ueber das Ventil nach LINKS
                                # (vorfuellen, ansatz, ph_regelung, zugabe, spuelen). true = im Uhrzeigersinn.
       ph_device: liquiline     # pH fuer die Regelung (ph_regelung, ansatz) kommt von der Liquiline (Kanal ph = AI 1)
       ph_observable: ph_value
-      # Flaschen der pH-Regelung, fest verdrahtet (Rafael 11.11.2026) - NICHT im Frontend. 0 = Flasche nicht da,
+      # Flaschen der pH-Regelung, fest verdrahtet (11.11.2026) - NICHT im Frontend. 0 = Flasche nicht da,
       # dann nimmt die Regelung die andere Staerke derselben Richtung. Base hebt den pH, Saeure senkt ihn.
-      # Angesteckt am 11.11.2026 (Rafael): 1 Wasser, 2 Saeure schwach, 3 Base schwach, 4 Base stark, 5 Saeure stark,
+      # Angesteckt am 11.11.2026: 1 Wasser, 2 Saeure schwach, 3 Base schwach, 4 Base stark, 5 Saeure stark,
       # 6 Carbonsaeure, 7 Leitsalz (6 und 7 sind die festen Zugaben in ansatz, dort als Port eingeben).
       ph_ports:
         saeure_schwach: 2
@@ -368,7 +368,7 @@ experiments:
   # Ablauf: Leitsalz (Port 7) -> Wasser -> Carbonsaeure (Port 6) -> NaOH (Port 4, starke Base) - feste Zugaben,
   #         Volumen 0 = entfaellt, dazwischen pause_zugabe s -> wartezeit_ph_messung s warten -> pH-Regelung wie
   #         ph_regelung -> mit Wasser auf zielvolumen auffuellen (0 = nicht auffuellen, keine Grenze), in zehn
-  #         Portionen mit pH-Messung und Nachregeln dazwischen (Rafael 25.11.2026, siehe ph_regelung).
+  #         Portionen mit pH-Messung und Nachregeln dazwischen (25.11.2026, siehe ph_regelung).
   # vol_naoh = aequimolare Menge 10 M NaOH zur Carbonsaeure, VON HAND gerechnet (Vorgabe: 1 M CA auf 100 mL
   #         Gesamtvolumen -> 10 mL 10 M NaOH).
   # Jede Chemikalien-Zugabe und jede Dose wird mit der Spuelmenge Wasser nachgespuelt (zaehlt zum Volumen).
@@ -404,7 +404,7 @@ experiments:
       - [liquiline, start_measuring, [], { interval: 2.0 }]
       - [pump1, prepare_solution, [], { vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_carbonsaeure: "{vol_carbonsaeure}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", pause_s: "{pause_zugabe}" }]
 
-  # ---- Ansatz NEU: gleiche Routine, andere Reihenfolge der festen Zugaben (Rafael 23.11.2026) -------------------
+  # ---- Ansatz NEU: gleiche Routine, andere Reihenfolge der festen Zugaben (23.11.2026) -------------------
   # Wie ansatz, nur: Carbonsaeure (Port 6) -> Leitsalz Na2SO4 (Port 7) -> Wasser -> NaOH (Port 4), dann wie oben
   # warten, pH-Regelung, Auffuellen. Die Reihenfolge steht im Feld order (Namen leitsalz, wasser, carbonsaeure,
   # je genau einmal); ansatz selbst bleibt bei Leitsalz -> Wasser -> Carbonsaeure.
@@ -442,7 +442,7 @@ experiments:
   # Auslauf in ein Becherglas! Erst 'vol_wasser' mL Wasser (Wasserweg + Schlauch zum Reaktor luftfrei), dann je
   # Port 'vol_je_port' mL seiner Chemikalie (fuellt die Zuleitung Vorratsgefaess -> Ventil), jeweils mit Wasser
   # nachgespuelt - danach steht der Schlauch zum Reaktor wieder auf Wasser. Nicht genutzte Ports = 0.
-  # Sechs Port-Felder (a..f) fuer alle Chemikalien-Ports 2..7 (Rafael 11.11.2026: auch 6 Carbonsaeure, 7 Leitsalz).
+  # Sechs Port-Felder (a..f) fuer alle Chemikalien-Ports 2..7 (11.11.2026: auch 6 Carbonsaeure, 7 Leitsalz).
   # Richtwert: 2 mL je Port reichen fuer etwa 1 m Zuleitung (1,65 mm innen). Danach Auslauf in den Reaktor, ansatz.
   vorfuellen:
     conditions:
@@ -466,21 +466,21 @@ experiments:
     commands:
       - [pump1, add_recipe, [], { additions: "Wasser={vol_wasser};{port_a}:{vol_je_port};{port_b}:{vol_je_port};{port_c}:{vol_je_port};{port_d}:{vol_je_port};{port_e}:{vol_je_port};{port_f}:{vol_je_port}", target_volume: 0, pause_s: 0, title: Vorfuellen }]
 
-  # ---- pH-Regelung (11.11.2026, Vorgabe des Chemikers) --------------------------------------------------------
+  # ---- pH-Regelung (11.11.2026, fachliche Vorgabe) --------------------------------------------------------
   # Nur die pH-Regelung plus Auffuellen, keine festen Zugaben. Flaschen fest aus dosing: ph_ports (nicht im
   # Frontend). Vier Schritte in fester Reihenfolge: 1 stark/vol_gross -> 2 stark/vol_klein -> 3 schwach/vol_gross
   # -> 4 schwach/vol_klein. Richtung nach dem aktuellen pH: unter dem Ziel Base (hebt), ueber dem Ziel Saeure
   # (senkt). Liegt der pH auf derselben Seite des Ziels wie vor der letzten Dose: Schritt bleibt. Seite
   # gewechselt (ueber-/unterschossen): naechster Schritt, nie zurueck. Im Schritt 4 halbiert jeder weitere
-  # Seitenwechsel die Dose (vol_klein/2, /4, ...; Rafael 24.11.2026) statt zu pendeln. Aendert sich der pH nach
+  # Seitenwechsel die Dose (vol_klein/2, /4, ...; 24.11.2026) statt zu pendeln. Aendert sich der pH nach
   # der ersten Dose aus der starken Base bzw. Saeure um weniger als 0,1, kommt einmalig die dreifache Dose
-  # (Rafael 24.11.2026). Nach jeder Dose: Spuelen,
+  # (24.11.2026). Nach jeder Dose: Spuelen,
   # wartezeit_ph_messung s warten, wieder messen - bis ziel_ph +- toleranz. Dann mit Wasser auf zielvolumen
   # auffuellen (0 = nicht auffuellen, keine Grenze) - in zehn Portionen je 10 % der Auffuellmenge, nach jeder
   # Portion wartezeit_ph_messung s warten und messen; pH nicht mehr im Fenster -> weiterregeln mit dem Schritt
-  # und der (halbierten) Dose von vorher, dann die naechste Portion (Rafael 25.11.2026: das Fuellwasser zog den
+  # und der (halbierten) Dose von vorher, dann die naechste Portion (25.11.2026: das Fuellwasser zog den
   # pH beim Lauf vom 25.11. von 9,8 auf 7,7). startvolumen = was schon im Gefaess ist.
-  # Abbruch (Failed) mit Meldung: Zielvolumen voll (einzige fachliche Grenze, Rafael 11.11.), kein/veralteter pH-Wert,
+  # Abbruch (Failed) mit Meldung: Zielvolumen voll (einzige fachliche Grenze, 11.11.), kein/veralteter pH-Wert,
   # Status nicht Good, mehr als 40 Dosen. Vorher Schlaeuche fuellen: Routine vorfuellen (Ports 2, 3, 4, 5).
   ph_regelung:
     conditions:
@@ -517,7 +517,7 @@ experiments:
   # `enabled: false` entfernen, sonst fehlt gc_messung im Frontend (Geraet nicht verbunden).
   # ===========================================================================================
   # Gas-Spuelung vor der Reaktion: Gashandler auf Spuelweg (B) und dort `minutes` lang halten, Bronkhorst Zaehler auf 0
-  # und Setpoint `gasrate` (Vorgabe 50 mL/min, 10 min). Das "dann zu" der Vorgabe ist seit 25.11.2026 raus (Rafael:
+  # und Setpoint `gasrate` (Vorgabe 50 mL/min, 10 min). Das "dann zu" der Vorgabe ist seit 25.11.2026 raus (
   # der Bronkhorst darf offen bleiben): das Routinenende stellt ihn ohnehin ganz auf (Zaehlerbetrieb, final_commands
   # im Treiber - Gasweg darf nie versperrt bleiben) und den Gashandler auf A.
   # "Waehrenddessen Pumpe an" = die Low-Flow-Pumpe am Relais GPIO 17 (Pinbelegung 25.11.2026): hold_position B ueber
@@ -575,7 +575,7 @@ experiments:
       - [microgc, run_method_named, [], { name: "{name}", tags: "{tags}" }]
       - [microgc, get_last_run_data, [], {}]
 
-  # ---- Elektrolyse, Einkammertest (01.12.2026, Rafael; Logik von kolbe_elektrolyse_ph / kolbe_elektrolyse_gc an
+  # ---- Elektrolyse, Einkammertest (01.12.2026; Logik von kolbe_elektrolyse_ph / kolbe_elektrolyse_gc an
   # Messstand I). Unterschiede zu Messstand I: Pumpe ist die WT600-2J anolyte_pump (`rate` mL/min, `minutes` lang,
   # Routinenende stoppt sie), Gas zaehlt mfc2 auf dem Messweg: Gashandler auf A, Zaehler auf 0, Bronkhorst GANZ AUF
   # (wie gas_messweg - der Regler darf das Zellgas nicht stauen; Messstand I liess den Sollwert einfach stehen),
@@ -611,7 +611,7 @@ experiments:
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
 
   # Wie elektrolyse PLUS microGC-Messplan (wie kolbe_elektrolyse_gc an Messstand I). `gc_minutes`: 0 = DURCHGEHEND
-  # (Rafael 01.12.2026: immer wenn der GC bereit ist, naechster Lauf, bis `minutes` um sind, ~alle 8 min); Zahl N =
+  # (01.12.2026: immer wenn der GC bereit ist, naechster Lauf, bis `minutes` um sind, ~alle 8 min); Zahl N =
   # alle N Minuten; Liste mit SEMIKOLON "0;10;20" = Versuchsplan. Jeder Lauf heisst "<versuch>_<t> min", Tags
   # Kolbe;MP, am Ende eine Abschlussmessung (final_run). Das Experiment endet erst, wenn der letzte GC-Lauf abgeholt
   # ist; Netzteil, Pumpe und Zaehler enden nach `minutes`. Ist der microGC beim Backend-Start nicht erreichbar,

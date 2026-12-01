@@ -29,7 +29,7 @@ Weiter offen (nicht aus den Daten): 7 Polung, 10 Drehrichtung, 14 BakeOut. Frage
    Ventil. Das Backend setzt den Sollwert beim Start und beim Beenden auf 0 = Ventil ZU. Steht das
    Geraet am Reaktorausgang, ist damit der Gasweg zum Gasbeutel versperrt (Druckaufbau!).
    Wie wird das bisher von Hand gemacht: Sollwert 100 % oder Ventil im Menue auf "offen"?
-   -> Antwort (08.10., vom Chemiker bestaetigt): Der Bronkhorst ist reiner GASZAEHLER, das Ventil
+   -> Antwort (08.10., fachlich bestaetigt): Der Bronkhorst ist reiner GASZAEHLER, das Ventil
       bleibt IMMER auf 100 %. Umgesetzt im Treiber: initial/final_commands oeffnen das Ventil
       (Setpoint 32000 = 50 mL/min), Setpoint wird zur Kontrolle zurueckgelesen (Observable
       'setpoint' = 50.0). Die Setpoint-0-Logik vom 25./31.08. ist raus. stop_mfc schliesst weiterhin

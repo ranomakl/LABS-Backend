@@ -21,7 +21,7 @@ Monitoring (Kurven + "Current values"), in values.json und damit im Bericht. Das
 3. Das Experiment endet erst, wenn der LETZTE GC-Lauf abgeholt ist (letzter Zeitpunkt + ca. 8 min).
    Netzteil und Pumpe schalten unabhaengig davon nach `minutes` ab. Die Anzeige "ends ~HH:MM" kennt
    nur `minutes`, nicht die GC-Nachlaufzeit.
-   **Abschlussmessung (seit 16.10.2026, Wunsch Rafael):** `kolbe_elektrolyse_gc` hat in config.yml
+   **Abschlussmessung (seit 16.10.2026, Wunsch):** `kolbe_elektrolyse_gc` hat in config.yml
    `final_run: true`. Damit misst der GC nach dem Ende der Elektrolyse (`minutes` um, Netzteil aus)
    noch EINMAL: er wartet, bis der letzte planmaessige Lauf fertig und das Geraet wieder im Leerlauf
    ist, startet dann den Lauf `<versuch>_Ende <t> min` (t = verstrichene Minute, z.B. `26175_Ende
@@ -31,7 +31,7 @@ Monitoring (Kurven + "Current values"), in values.json und damit im Bericht. Das
    planmaessige Lauf misst dann schon nach dem Ende. `gc_runs_planned` zaehlt die Abschlussmessung
    mit. "Stop Experiments" bricht auch die Abschlussmessung ab. Tests:
    backend/test/test_microgc_abschlussmessung.py.
-   **Warum das Experiment nach dem Ende bis zu ~16 min weiterlaeuft (Entscheidung Rafael 16.10.: so
+   **Warum das Experiment nach dem Ende bis zu ~16 min weiterlaeuft (Entscheidung 16.10.: so
    lassen):** Ein GC-Lauf dauert ~7,6 min, die Gasprobe wird am ANFANG des Laufs gezogen, und ein
    laufender GC-Lauf wird nie abgebrochen. Startet ein planmaessiger Lauf kurz vor dem Ende, laeuft er
    ueber das Ende hinaus; seine Probe stammt von VOR dem Ende und ersetzt die Abschlussmessung nicht.

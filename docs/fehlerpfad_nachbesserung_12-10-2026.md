@@ -1,6 +1,6 @@
 # Fehlerpfad-Nachbesserung 12.10.2026: Abschalten muss ankommen, Verbindungsverlust muss auffallen
 
-Geschrieben 12.10.2026 von Claude (KI-Assistent) auf Bitte von Rafael Kleiner, nach dem Review der
+Geschrieben 12.10.2026 von Claude (KI-Assistent), nach dem Review der
 Korrekturen zum Vorfall vom 08.10.2026 (Netzteil blieb nach Abbruch an, siehe
 `docs/vorfall_08-10-2026_netzteil_blieb_an.txt`). Stand: Code geaendert, 16 automatische Tests gruen,
 Dummy-Lauf am Pi bestanden (Protokoll unten). **Test am echten Netzteil steht noch aus** (Anleitung in

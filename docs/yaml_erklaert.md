@@ -1,4 +1,4 @@
-# YAML fuer Chemiker (10.11.2026)
+# YAML erklaert (10.11.2026)
 
 Wie die Konfigurationsdatei von LABS aufgebaut ist und wie man sie liest und aendert, ohne
 Programmcode anzufassen. Beispiele aus config.messstand2.yml (Messstand II).

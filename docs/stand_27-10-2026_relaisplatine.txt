@@ -68,7 +68,7 @@ Bei Bedarf "LABS beenden" druecken, dann gibt das Backend die Pins frei und die 
   4,9 auf 16,7 % ohne angeschlossene Leitung - morgen beim ersten echten Lauf beobachten.
 - Behoben: Geraete, die nur unter observables stehen (Ventile), werden jetzt in values.json/
   Bericht aufgezeichnet.
-- Gaswechsler Variante B (Entscheidung Rafael): 60 s nach dem Start eines GC-Laufs schon auf
+- Gaswechsler Variante B (Entscheidung): 60 s nach dem Start eines GC-Laufs schon auf
   den naechsten Gasstrom umschalten (config microgc switch_after_s: 60). Dummy OK.
 - Frontend: keine Kurven mehr fuer amount_of_charge und fuer Nicht-Zahlen (Zustaende, Namen).
 - Neue Routinen in config.yml (nach Neustart + "Download Experiments from Station" im Frontend):

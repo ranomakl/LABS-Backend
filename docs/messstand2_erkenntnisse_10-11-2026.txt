@@ -1,7 +1,7 @@
 Messstand II - Erkenntnisse vom 10.11.2026 (Nachmittag, Pi)
 ============================================================
 
-Geschrieben auf dem Pi mit Claude Code, damit Rafael es daheim lesen kann.
+Geschrieben auf dem Pi mit Claude Code, zum Nachlesen.
 Zugehoerig: docs/messstand2_zugabe_06-11-2026.md (Abschnitt 9 ansatz, Abschnitt 10 erster Lauf).
 
 

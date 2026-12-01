@@ -28,7 +28,7 @@
 #    UND das Zaehlerwert-Beispiel (3.9.4) bestaetigt: TYPE_FLOAT = 2 (Byte 0x40), Big-Endian.
 #    read_counter() ist deshalb nicht mehr gesperrt.
 # 5. Schreibzugriff am Geraet verifiziert (SET_SETPOINT auf 0, Antwort :0403000005 = Status 00).
-# 6. 08.10.2026 - EINSATZ ALS GASZAEHLER (vom Chemiker bestaetigt): Das Geraet sitzt am
+# 6. 08.10.2026 - EINSATZ ALS GASZAEHLER (fachlich bestaetigt): Das Geraet sitzt am
 #    Reaktorausgang und zaehlt nur. Das Ventil muss IMMER offen sein, sonst ist der Gasweg
 #    versperrt (Druckaufbau). Deshalb setzen initial_commands()/final_commands() den Setpoint
 #    jetzt auf 100 % (open_valve) statt auf 0 wie bis August. stop_flow() (Ventil zu) gibt es

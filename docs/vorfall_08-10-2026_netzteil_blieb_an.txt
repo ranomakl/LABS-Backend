@@ -1,6 +1,6 @@
 VORFALL 08.10.2026, Versuch 26174 (Kolbe-Elektrolyse im Flow): Netzteil blieb nach Abbruch AN
 =============================================================================================
-Geschrieben 08.10.2026 ca. 14:30 von Claude (KI-Assistent) auf Bitte von Rafael Kleiner.
+Geschrieben 08.10.2026 ca. 14:30 von Claude (KI-Assistent).
 Status der Korrekturen: MIT DUMMYS GETESTET am 08.10.2026 (Windows-PC, siehe Abschnitt 6 und docs/test_fehlerpfad_dummys.md). Test am echten Netzteil steht noch aus.
 
 1. WAS PASSIERT IST
@@ -20,7 +20,7 @@ Status der Korrekturen: MIT DUMMYS GETESTET am 08.10.2026 (Windows-PC, siehe Abs
           (values.json) werden nicht geschrieben, das Experiment bleibt fuer das Backend
           "laufend" (Status Busy), die Rohlog-Dateien laufen weiter.
           Im Frontend sah das aus wie "Pumpe ausgefallen, Experiment abgebrochen".
-ca.14:05  Rafael bemerkt den Abbruch im Frontend.
+ca.14:05  Abbruch im Frontend bemerkt.
 14:07     Claude liest das Log: Ursache Netzteil-Timeout, nicht Pumpe. Direktes Auslesen des
           Netzteils ueber die serielle Schnittstelle: AUSGANG NOCH AN, Spannung 48 V (Grenze),
           Strom 0,0 A, Temperatur 40 C, Konstantstrom-Modus.
@@ -89,7 +89,7 @@ e) tools/werte_aus_log.py (neu): rekonstruiert values.json aus log.txt, falls es
   statt nur "nicht mehr laufend" anzuzeigen.
 - Klaeren (Chemie/Elektrik): warum 0 A bei 48 V nach 13:58 - Zelle, Kontakt oder Netzteil?
 - Die Restladung (2514 C, ~76 min bei 0,55 A) fuer 26174 nachfahren oder den Versuch als
-  65-%-Lauf werten - Entscheidung Chemiker.
+  65-%-Lauf werten - fachliche Entscheidung.
 
 5. LEHRE
 --------
@@ -97,7 +97,7 @@ Ein Fehlerzustand darf nie dazu fuehren, dass das gefaehrlichste Geraet als einz
 abgeschaltet wird. Abschalten ist ein Befehl, der in jedem Zustand erlaubt sein muss. Und ein
 einzelner Kommunikationsfehler ist kein Geraetefehler.
 
-6. NACHTRAG 08.10.2026, 15:00 - DUMMY-TEST AM WINDOWS-PC (Rafael + Claude)
+6. NACHTRAG 08.10.2026, 15:00 - DUMMY-TEST AM WINDOWS-PC (am PC)
 --------------------------------------------------------------------------
 Getestet nach docs/test_fehlerpfad_dummys.md (Backend 6239bce + Dummys 9793d0d).
 
@@ -138,7 +138,7 @@ Beobachtet, harmlos: Der Pumpenstopp wird im Fehlerpfad zweimal gesendet (einmal
 Noch offen: derselbe Test am Pi mit dem echten Netzteil ohne Zelle (2 V, Kabel kurz ziehen),
   bevor der naechste lange Lauf startet.
 
-7. NACHTRAG 12.10.2026 - REVIEW UND NACHBESSERUNG (Claude, auf Bitte von Rafael)
+7. NACHTRAG 12.10.2026 - REVIEW UND NACHBESSERUNG (Claude)
 --------------------------------------------------------------------------------
 Beim Lesen des gesamten Fehlerpfads zwei weitere Luecken gefunden und geschlossen, Details in
 docs/fehlerpfad_nachbesserung_12-10-2026.md:

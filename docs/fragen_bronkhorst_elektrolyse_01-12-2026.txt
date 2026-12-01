@@ -1,0 +1,64 @@
+Fragen an Rafael: Bronkhorst (mfc2) in der Elektrolyse an Messstand II  -  01.12.2026 (Claude am Pi 2)
+=====================================================================================================
+
+Hintergrund
+-----------
+Die Routinen elektrolyse / elektrolyse_gc (Commit d07e837) behandeln mfc2 wie die Zaehler an Messstand I:
+Gashandler auf A (Messweg), Zaehler auf 0, Bronkhorst GANZ AUF (Sollwert 100 % = 50 mL/min), dann `minutes`
+lang Fluss und Zaehler lesen. "Gas soll mitgezaehlt werden" (Rafael 01.12.).
+
+Beim Lesen der Gas-Doku ist mir aber aufgefallen: an Messstand II sitzt mfc2 offenbar NICHT am Auslass der
+Zelle, sondern an der Stickstoff-ZUFUHR. Denn gas_spuelung setzt an mfc2 einen Sollwert (`gasrate`), und beim
+Lauf ga_finale2 am 30.11. floss darueber N2 mit 50 mL/min durch den Reaktor (Spuelweg, Relais B). Nach
+gas_messweg (Relais A, Bronkhorst ganz auf) blieb der Fluss bei 50 mL/min stehen - der Stickstoff lief also
+weiter, nur ueber den Messweg.
+
+An Messstand I ist das anders: mfc1 (Katholytgas) und mfc3 (Anolytgas) sitzen hinter der Zelle und zaehlen nur,
+ohne Sollwert. Dort heisst "mitzaehlen" = produziertes Gas messen.
+
+Fragen
+------
+1. Wo sitzt mfc2 wirklich: an der N2-Zufuhr (vor dem Reaktor) oder am Gasauslass der Zelle?
+   Wenn an der Zufuhr: dann zaehlt mfc2 in der Elektrolyse den STICKSTOFF, nicht das Produktgas. Das
+   produzierte Gas (H2/O2/CO2) liesse sich an Messstand II dann gar nicht mit mfc2 zaehlen, nur ueber den GC.
+
+2. Soll waehrend der Elektrolyse ueberhaupt Stickstoff laufen (Traegergas, das das Produktgas zum GC traegt)?
+   a) Ja: mit welcher Rate? Die Routine stellt jetzt 50 mL/min (Vollausschlag). Das verduennt das Produktgas
+      vor dem GC stark; bei 1 A entstehen nur etwa 0,6 mL/min H2+O2. Eine kleinere Rate (z. B. 5 oder 10 mL/min)
+      waere ein eigener Parameter `gasrate` wie in gas_spuelung.
+   b) Nein: dann Sollwert 0 in der Routine. Achtung: LABS oeffnet den Bronkhorst am Ende jeder Routine
+      automatisch wieder ganz (Treiber-Regel, Gas-Doku Abschnitt 6 Punkt 1). Und ohne Fluss kommt das Zellgas
+      nur durch den eigenen Druck zum GC - reicht das?
+
+3. Wohin geht das Zellgas bei Gashandler A (Messweg)? Laut Gas-Doku geht bei Relais B der Stickstoff durch den
+   Reaktor, bei A ueber den Messweg. Liegt der Zellauslass auf dem Messweg (also Reaktor -> GC), oder ist der
+   Messweg ein Bypass am Reaktor vorbei? Im zweiten Fall kaeme in der Elektrolyse kein Produktgas zum GC.
+
+4. Soll die Elektrolyse mit Gashandler A (wie jetzt eingetragen) oder B laufen? Haengt von Frage 3 ab.
+
+5. Was soll die Observable mfc2.counter im Bericht der Elektrolyse bedeuten? Wenn es N2 ist, beschrifte ich sie
+   so oder nehme sie raus. Wenn es Produktgas sein soll, braucht Messstand II einen zweiten Bronkhorst am
+   Auslass (wie mfc1/mfc3 an Messstand I; freie FTDI-Adapter am Pi 2 gibt es).
+
+6. Reihenfolge am Tag: erst gasanalyse-artig spuelen (gas_spuelung), dann elektrolyse(_gc), dann eine
+   Abschlussmessung? Die Gas-Doku (Abschnitt 10, Frage 7) laesst noch offen, wie die Reaktion zwischen
+   gas_spuelung und gc_messung kommt. Mit elektrolyse_gc waere die Antwort: gas_spuelung von Hand, dann
+   elektrolyse_gc (GC misst durchgehend, Abschlussmessung ist drin). Oder soll eine Routine alles
+   hintereinander machen (spuelen -> elektrolyse -> GC), wie gasanalyse es fuer die drei Gas-Schritte tut?
+
+Zur Nebenfrage "gc_messung in gasanalyse"
+-----------------------------------------
+gasanalyse = gas_spuelung -> gas_messweg -> gc_messung, gedacht als Standardablauf "Spuelen -> Umschalten ->
+Messen" (Vorgabe 18.11.), die Reaktion kommt dazwischen (Frage 6). gc_messung holt nach dem GC-Lauf die
+Daten (get_last_run_data), und der Treiber setzt dabei auch die Konzentrationen gc_H2, gc_O2, ... als
+Observablen. Sie fehlen nur in der observables-Liste von gc_messung, darum tauchen sie weder im Monitoring
+noch in values.json auf (im Lauf ga_finale2 steht nur microgc.system). Das ist ein Zweizeiler in der Config,
+wenn gewuenscht; die Konzentrationen selbst sind dann am Geraet und in LABS.
+In elektrolyse_gc sind sie ueber den Messplan (run_schedule_named) bereits als Observablen eingetragen.
+
+Was heute (01.12.) ohne GC geht
+-------------------------------
+- test_psu_output 1 V / 0 A (Zelle darf angeschlossen bleiben), dann stop_psu_output.
+- ansatz_neu: erster Lauf mit dem portionierten Auffuellen (Commit 4dfa87e vom 25.11.).
+- gas_spuelung / gas_messweg ohne GC; gasanalyse und elektrolyse_gc fehlen, solange der GC beim Backend-Start
+  aus ist (Frontend zeigt sie trotzdem, Backend lehnt sie ab).

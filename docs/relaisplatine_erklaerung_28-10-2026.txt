@@ -48,7 +48,7 @@ Masse ("op dl") -> Relais an.
 Man koennte die 5-V-Steuerseite der Platine auf 3,3 V vom Pi legen (VCC der Eingangsleiste
 an Header-Pin 1 oder 17, Jumper VCC-JD-VCC abziehen, 12 V bleibt an JD-VCC, GND bleibt).
 Dann waere "Pin auf 3,3 V" = Unterschied 0 V = aus. Das waere die saubere Loesung,
-braucht aber ein Kabel und einen Jumper. Das scheidet derzeit aus (Rafael 28.10.).
+braucht aber ein Kabel und einen Jumper. Das scheidet derzeit aus (28.10.).
 
 5. DIE SOFTWARE-LOESUNG
 ----------------------------------------------------------------
@@ -113,10 +113,10 @@ Der Haken:
 ----------------------------------------------------------------
   Mit tools/relais_test.py (LABS beendet) je Relais: 3 s aus -> 5-8 s an -> aus.
   Relais 1 (BCM 17, Pin 11), Relais 2 (BCM 27, Pin 13), Relais 3 (BCM 22, Pin 15):
-  LED jeweils aus -> an -> aus (Rafael), immer nur das eine Relais, die anderen blieben aus.
+  LED jeweils aus -> an -> aus, immer nur das eine Relais, die anderen blieben aus.
   Pi-Seite (pinctrl): losgelassen "ip pd | hi" (Platine zieht den Pin selbst hoch), an "op dl | lo".
 
-  Rafaels Frage (unten): Das Skript mit OutputDevice(active_high=True) passt an dieser Platine NICHT:
+  Die Frage (unten): Das Skript mit OutputDevice(active_high=True) passt an dieser Platine NICHT:
   off() = Masse = Relais an, on() = 3,3 V = ebenfalls an. Es wuerde das Problem vorfuehren, nicht die
   Loesung. Ausserdem ist GPIO_PIN = 15 die BCM-Nummer 15 = Header-Pin 10, nicht Header-Pin 15 (= BCM 22).
   Ersatz: tools/relais_test.py <BCM> [Sekunden]  (nur bei beendetem LABS, sonst ist der Pin belegt).

@@ -1,7 +1,7 @@
 Excel-Versuchsplan in LABS: Hochladen, Vorbelegen, Ergebnis-Excel herunterladen (18.11.2026)
 ==============================================================================================
 
-Fuer Chemiker und Bediener. Technik am Ende. Gebaut am 18.11.2026 im Frontend (LABS-User-Interface) und
+Fuer Bediener. Technik am Ende. Gebaut am 18.11.2026 im Frontend (LABS-User-Interface) und
 mit einem kleinen Zusatz im Backend (LABS-Backend). Grundlage: docs/konzept_excel_versuchsplan_10-11-2026.md.
 
 
@@ -28,7 +28,7 @@ ab - mit der Angabe, welche Zelle nicht stimmt. Lieber ablehnen als still falsch
 Im Frontend: Experiments -> Design -> Stage. Eine Stage gehoert zu genau EINER Routine (z.B. kolbe_elektrolyse_gc
 oder ansatz). Auf der Stage-Seite gibt es jetzt zwei neue Bloecke.
 
-Block "Versuchsplan (Excel-Vorlage der Chemiker)":
+Block "Versuchsplan (Excel-Vorlage des Labors)":
   1. Datei auswaehlen, "Versuchsplan lesen und Formular vorbelegen".
   2. LABS zeigt die Tabelle "Aus dem Versuchsplan gelesen": je Parameter die Zelle, die Beschriftung in der
      Vorlage, der gelesene Rohwert, der uebernommene Wert und ein Hinweis. Gelb = kein Wert in der Vorlage.
@@ -69,7 +69,7 @@ Messstand I, Kolbe-Elektrolyse:
 Messstand II, Ansetzen:
   ansatz                  vol_wasser (Exp_preparation!B5), vol_carbonsaeure (B6+B7+B8, fertige Mischung an
                           Port 6), vol_naoh (B12, falls eingetragen), ziel_ph (Setup!B26), zielvolumen (B27)
-                          von Hand: vol_leitsalz (Na2SO4 steht in Gramm - Frage an den Chemiker), toleranz,
+                          von Hand: vol_leitsalz (Na2SO4 steht in Gramm - fachliche Frage), toleranz,
                           vol_gross, vol_klein, wartezeit_ph_messung, pause_zugabe
   ph_regelung             ziel_ph, zielvolumen; von Hand: toleranz, vol_gross, vol_klein, wartezeit, startvolumen
 
@@ -131,10 +131,10 @@ eigene Kopie mit ihrem Teil. Eine zusammengefuehrte Datei ueber alle Stages eine
   Keine Datenbankaenderung, keine neuen Pakete (openpyxl und PyYAML sind schon da).
 
 
-6. Offene Fragen an den Chemiker
+6. Offene fachliche Fragen
 --------------------------------
 
-docs/fragen_chemiker_excel_vorlage_18-11-2026.txt: Leitsalz-Stammloesung (Gramm -> mL), NaOH-Formel in B12,
+docs/fragen_excel_vorlage_18-11-2026.txt: Leitsalz-Stammloesung (Gramm -> mL), NaOH-Formel in B12,
 max_voltage und rate_anolyte in der Vorlage ergaenzen?, N2-Spuelung nach der Elektrolyse (Volumen statt Zeit),
 mA oder A, GC-Zeitraster oder Dauermessung, weitere Vorlagen (Batch, Zweikammer).
 

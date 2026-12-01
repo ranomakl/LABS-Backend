@@ -3,17 +3,17 @@
 Umsetzung von docs/konzept_excel_versuchsplan_10-11-2026.md: Stufe 1 (Datei lesen, Werte zeigen), Stufe 2
 (Routinenformular vorbelegen) und Stufe 3 (Messwerte nach dem Lauf in eine KOPIE der Datei schreiben,
 Download auf der Stage-Seite). Frontend: LABS-User-Interface; Backend: nur der neue Endpunkt /api/run_log.
-Erklaerung fuer Chemiker und Bediener: docs/excel_versuchsplan_erklaert_18-11-2026.txt.
+Erklaerung fuer Bediener: docs/excel_versuchsplan_erklaert_18-11-2026.txt.
 
-Entscheidungen mit Rafael am 18.11.2026:
+Entscheidungen am 18.11.2026:
 
-- Die Vorlage der Chemiker bleibt unveraendert, keine Versionszelle. LABS erkennt sie an den Beschriftungen
+- Die Vorlage des Labors bleibt unveraendert, keine Versionszelle. LABS erkennt sie an den Beschriftungen
   in Spalte A (z.B. "Pool volume" in Setup_parameter!A27). Stimmt eine Beschriftung nicht, wird die Datei
   abgelehnt und die Abweichung genannt - lieber ablehnen als still falsche Werte lesen.
 - Carbonsaeure: die Vorlage rechnet n-C4, n-C6, n-C8 einzeln; an Port 6 haengt die fertige Mischung, also
   wird die Summe der drei Volumina als vol_carbonsaeure vorbelegt.
-- Leitsalz (Na2SO4 in Gramm) bleibt leer, bis der Chemiker die Stammloesung nennt
-  (docs/fragen_chemiker_excel_vorlage_18-11-2026.txt).
+- Leitsalz (Na2SO4 in Gramm) bleibt leer, bis die Stammloesung bekannt ist
+  (docs/fragen_excel_vorlage_18-11-2026.txt).
 - Zuordnungen fuer alle Routinen, die die Vorlage abdeckt: Kolbe-Elektrolyse am Messstand I (kolbe_elektrolyse,
   _ph, _gc, _2k, _3x, kolbe_n2_spuelung, _3x, kolbe_pumpe_zeit, _3x, kolbe_gas_zaehlen_pumpe, kolbe_gc_messung)
   und ansatz / ph_regelung am Messstand II.
@@ -21,7 +21,7 @@ Entscheidungen mit Rafael am 18.11.2026:
 ## 1. Bedienung
 
 Im Frontend auf der Stage-Seite (eine Stage = eine Routine) gibt es den Block "Versuchsplan (Excel-Vorlage
-der Chemiker)". Datei auswaehlen, "Versuchsplan lesen und Formular vorbelegen".
+des Labors)". Datei auswaehlen, "Versuchsplan lesen und Formular vorbelegen".
 
 1. LABS prueft, ob es die bekannte Vorlage ist, und liest die Zellen laut Zuordnungsdatei fuer die Routine
    dieser Stage.
@@ -111,7 +111,7 @@ vol_carbonsaeure 17.92, ziel_ph 9.5, zielvolumen 100.
 
 ## 6. Offen
 
-- Antworten des Chemikers: docs/fragen_chemiker_excel_vorlage_18-11-2026.txt (Leitsalz, NaOH-Formel,
+- Fachliche Antworten: docs/fragen_excel_vorlage_18-11-2026.txt (Leitsalz, NaOH-Formel,
   max_voltage, N2 nach der Elektrolyse, weitere Vorlagen).
 - Eine zusammengefuehrte Ergebnisdatei ueber alle Stages eines Versuchs (Ansatz + Spuelung + Elektrolyse):
   braucht ein verbindendes Merkmal (Versuchsnummer).

@@ -47,7 +47,7 @@ class SettingsTests(unittest.TestCase):
         self.assertRaises(ValueError, vd.DosingSettings, "valve1")
 
     def test_clockwise_default_true_and_false_from_config(self):
-        # 19.11.2026 Rafael: Dosierpumpe am Messstand II dreht bei allen Zugaben nach links (clockwise: false).
+        # 19.11.2026: Dosierpumpe am Messstand II dreht bei allen Zugaben nach links (clockwise: false).
         self.assertTrue(settings().clockwise)
         self.assertFalse(settings(clockwise=False).clockwise)
         for wert in ("false", 0, None, "links"):
@@ -787,7 +787,7 @@ class PhRegelungTests(unittest.TestCase):
         self.assertAlmostEqual(pump.last("delivered_ml"), 15.0)          # 20 - 5 schon drin
         labels = [u["dosing_addition"] for u in pump.updates if "dosing_addition" in u]
         fills = [l for l in labels if l.startswith("Auffuellen auf 20 mL: Portion ")]
-        self.assertEqual(len(fills), 10, labels)                         # zehn Portionen je 10 % (Rafael 25.11.2026)
+        self.assertEqual(len(fills), 10, labels)                         # zehn Portionen je 10 % (25.11.2026)
         self.assertTrue(fills[0].startswith("Auffuellen auf 20 mL: Portion 1, ") and "danach noch" in fills[0], fills[0])
         self.assertTrue(fills[-1].endswith("(letzte)"), fills[-1])
         self.assertEqual(labels[-1], "fertig")
@@ -864,7 +864,7 @@ class PhRegelungTests(unittest.TestCase):
         self.assertIn("ph_ports", pump.last("dosing_step"))
 
     def test_kein_abbruch_wenn_der_ph_nicht_reagiert(self):
-        # Rafael 11.11.2026: keine "reagiert nicht"-Pruefung - es dosiert weiter, bis das Zielvolumen voll ist
+        # 11.11.2026: keine "reagiert nicht"-Pruefung - es dosiert weiter, bis das Zielvolumen voll ist
         pump, meter = make_ph_pump(4.0)
         meter.dead = True
         # Platz fuer 6 Dosen: 5 x (0,2 + 0,75 Spuelen) + einmal die Dreifach-Dose 0,6 + 0,75 (24.11.2026) = 6,1 mL

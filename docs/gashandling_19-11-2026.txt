@@ -4,12 +4,12 @@ GASHANDLING AM MESSSTAND I - gebaut am 19.11.2026 (Vorgabe "Gashandling 16.11 - 
 Stand: gebaut und am PC gegen die Config geprueft (Tests), im Labor NOCH NICHT getestet.
 verbessert am 20.11. - offene Punkte und Annahmen stehen unten in Abschnitt 6.
 
-!!! KORREKTUR 19.11.2026 abends (Rafael): Das Gashandling gehoert zu MESSSTAND II, nicht zu Messstand I.
+!!! KORREKTUR 19.11.2026 abends: Das Gashandling gehoert zu MESSSTAND II, nicht zu Messstand I.
 !!! Gebaut wurde es in config.yml (Messstand I). Es muss nach config.messstand2.yml - dort fehlen aber
 !!! Bronkhorst, Relaisplatine und microGC noch komplett (nur auskommentierte Vorlagen ohne Adressen).
 !!! Offene Fragen dazu: Abschnitt 0. Bis zu den Antworten wird nichts verschoben oder geloescht.
 !!!
-!!! UMZUG 25.11.2026 (Rafael am Pi 2): nach config.messstand2.yml + config.messstand2.dummy.yml uebernommen,
+!!! UMZUG 25.11.2026 (am Pi 2): nach config.messstand2.yml + config.messstand2.dummy.yml uebernommen,
 !!! Stand in Abschnitt 7, Fragen in 8, Tests in 9. Abends: aus config.yml + config.dummy.yml (Messstand I) wieder
 !!! ENTFERNT (gashandler, gas_spuelung, gas_messweg); mfc2 dort enabled: false. Abschnitte 1-6 beschreiben den
 !!! alten Stand an Messstand I (Pin 23, mfc1, dosing_pump) und gelten so nicht mehr.
@@ -25,10 +25,10 @@ neu PIN Belegung:
 - PIN 18 / GPIO 24: unbelegt (Relaismodul 4)
 
 
-0. Umzug nach Messstand II - Fragen an Rafael (19.11.2026)
+0. Umzug nach Messstand II - Fragen (19.11.2026)
 ----------------------------------------------------------
 Plan nach den Antworten: gashandler + gas_spuelung + gas_messweg nach config.messstand2.yml (und Dummy-Config,
-Test, diese Doku) uebernehmen; aus config.yml (Messstand I) wieder entfernen, wenn Rafael das Loeschen bestaetigt.
+Test, diese Doku) uebernehmen; aus config.yml (Messstand I) wieder entfernen, wenn das Loeschen bestaetigt ist.
 
   1. Bronkhorst an Messstand II: Ist einer am Pi 2 angesteckt? Adapterpfad noetig. Am Pi 2:
          ls -l /dev/serial/by-id/
@@ -53,7 +53,7 @@ Hardware: Gashandler von MP (1 GPIO-Pin, zu waehlen) und Bronkhorst-Massendurchf
   c) microGC-Messung:                wie erprobt.
   Test: Standardablauf Spuelen -> Umschalten -> Messen.
 
-Entscheidung Rafael 19.11.: die alte Routine kolbe_n2_spuelung BLEIBT, alles andere wie vorgeschlagen.
+Entscheidung 19.11.: die alte Routine kolbe_n2_spuelung BLEIBT, alles andere wie vorgeschlagen.
 
 
 2. Was gebaut wurde (nur config.yml, kein neuer Python-Treiber)
@@ -151,13 +151,13 @@ Wenn ein anderer Pin gewaehlt wird: in config.yml bei gashandler `address: "GPIO
   5. Soll die Spuelung spaeter in kolbe_elektrolyse_gc eingebaut werden (ein Lauf statt drei)? Heute
      bewusst getrennt gelassen, weil die Vorgabe drei Schritte beschreibt und zwischen Spuelen und
      Elektrolyse Handarbeit liegen kann.
-  6. kolbe_n2_spuelung bleibt unveraendert (Rafael 19.11.). Unterschied zu gas_spuelung: kein Gashandler,
+  6. kolbe_n2_spuelung bleibt unveraendert (19.11.). Unterschied zu gas_spuelung: kein Gashandler,
      kein Setpoint am Bronkhorst (nur zaehlen), kein "zu" am Ende.
 
 
-7. Umzug nach Messstand II (25.11.2026, Rafael am Pi 2)
+7. Umzug nach Messstand II (25.11.2026, am Pi 2)
 -------------------------------------------------------
-Antworten von Rafael (25.11.): der microGC ist derselbe wie an Messstand I. Der Bronkhorst ist "Bronkhorst 2" von
+Antworten (25.11.): der microGC ist derselbe wie an Messstand I. Der Bronkhorst ist "Bronkhorst 2" von
 Messstand I (dort mfc2). Pinbelegung Messstand II steht oben (Gashandling GPIO 27, Low-Flow-Pumpe GPIO 17, Ventil
 Waste vs. Phasentrenner GPIO 22). Die Relaisplatine ist eine ANDERE als an Messstand I, schaltet gleich (Low-Active),
 hat aber nicht mehr das 5-V-Problem beim Ausschalten -> kein release_when_off. Frage 5 (Loeschen aus config.yml) ist
@@ -173,8 +173,8 @@ config.messstand2.dummy.yml (Dummy-Ports 12351 Bronkhorst, 12354 microGC, Gashan
               Vorgabe), die Routinen sind entsprechend auf mfc2 umgestellt. Weitere freie Adapter am Pi 2: FTDI
               BG01XVQG (ttyUSB3), CH340 ohne Seriennummer (ttyUSB4).
   gashandler  raspi_gpio_relay_valve, AKTIV, BCM 27 = Header-Pin 13 = Relaismodul 1 nach der Pinbelegung oben
-              (der Vorschlag BCM 23 vom 19.11. ist hinfaellig). inverted: true (Low-Active wie der Gasswitcher,
-              Rafael), KEIN release_when_off: die Platine an Messstand II ist eine andere ohne das 5-V-Problem
+              (der Vorschlag BCM 23 vom 19.11. ist hinfaellig). inverted: true (Low-Active wie der Gasswitcher),
+              KEIN release_when_off: die Platine an Messstand II ist eine andere ohne das 5-V-Problem
               (docs/relaisplatine_erklaerung_28-10-2026.txt gilt nur fuer Messstand I). "Aus" = Pin High, "an" =
               Pin Low. safe_state A = Relais aus. gpiozero 2.0 + lgpio sind im venv des Pi 2 vorhanden
               (LGPIOFactory), die echte GPIO geht also.
@@ -199,7 +199,7 @@ config.messstand2.dummy.yml (Dummy-Ports 12351 Bronkhorst, 12354 microGC, Gashan
   gas_spuelung   wie Messstand I mit mfc2 statt mfc1; die Pumpe ist die Low-Flow-Pumpe am Relais (hold_position B
                  ueber `minutes`, parallel zum Gashandler) statt dosing_pump mit Rate - darum kein Parameter rate.
                  pump1 (Dosierpumpe hinter dem 16-Wege-Ventil) laeuft nicht mit. Seit 25.11. abends ohne das
-                 abschliessende "Setpoint 0" (Rafael: Bronkhorst darf offen bleiben, s. Abschnitt 8 Punkt 6).
+                 abschliessende "Setpoint 0" (Bronkhorst darf offen bleiben, s. Abschnitt 8 Punkt 6).
   gas_messweg    wie Messstand I mit mfc2 statt mfc1.
   gc_messung     = kolbe_gc_messung von Messstand I (Methode laden, Lauf mit Name/Tags, Daten holen), neuer
                  Name, weil an Messstand II nichts Kolbe-spezifisch ist.
@@ -221,14 +221,14 @@ ob Relais AN wirklich Spuelweg ist und ob die Pumpe bei B laeuft. (2) ventil_was
 zu" nur bis Routinenende) ist weiter offen.
 
 
-8. Offene Fragen - Stand 25.11.2026 abends (Rafael am Pi 2)
+8. Offene Fragen - Stand 25.11.2026 abends (am Pi 2)
 -----------------------------------------------------------
 Erledigt heute: Bronkhorst = mfc2 (Etikett 2, am Pi 2 bestaetigt); Pinbelegung GPIO 27 / 17 / 22; neue Platine ohne
 release_when_off; Low-Flow-Pumpe laeuft in gas_spuelung mit; microGC ist derselbe wie an Messstand I (war beim
 Pruefen am 25.11. ausgeschaltet). Bronkhorst-Zuordnung passt zu Commit 609e08f (19.11.): mfc1 = Katholytgas und
 mfc3 = Anolytgas bleiben an Messstand I (Zwei-Kammer-Zelle), mfc2 war dort seitdem frei.
 
-Befund am Pi 2, 25.11. ca. 16:00 (Rafael: Platine angeschlossen; microGC, Ventil und Pi haengen ueber einen
+Befund am Pi 2, 25.11. ca. 16:00 (Platine angeschlossen; microGC, Ventil und Pi haengen ueber einen
 LAN-Switch zusammen, GC aus):
   - eth0 = 10.42.0.1/24 (NetworkManager "shared", DHCP-Server dnsmasq). Im Netz antwortet nur das Knauer-Ventil
     10.42.0.103. Keine DHCP-Leases, keine Route zu 169.254.x.x - 169.254.1.1 waere vom Pi 2 aus auch bei
@@ -247,7 +247,7 @@ LAN-Switch zusammen, GC aus):
            Oder bis zum naechsten Neustart, ohne Unterbrechung:  sudo ip addr add 169.254.1.2/16 dev eth0
      Danach `ping 169.254.1.1` bzw. die neue Adresse, dann bei microgc `enabled: false` entfernen.
   2. Gashandler: ist Relais AN (Position B) wirklich der Spuelweg? (Annahme seit 19.11., Abschnitt 4 Punkt 3.)
-  3. Low-Flow-Pumpe an GPIO 17: Rafael 25.11.: Pumpe ist aus, Pin liest Low -> inverted: false gesetzt (Low = aus,
+  3. Low-Flow-Pumpe an GPIO 17: 25.11.: Pumpe ist aus, Pin liest Low -> inverted: false gesetzt (Low = aus,
      High = an). Beim ersten Test pruefen: Pumpe laeuft NUR waehrend gas_spuelung (Position B), nicht schon nach dem
      Backend-Start. Laeuft sie beim Start, sofort "LABS beenden" und melden. Reicht an/aus, oder braucht sie eine
      Drehzahl?
@@ -255,27 +255,27 @@ LAN-Switch zusammen, GC aus):
      steht ANNAHME A = Waste. Und: in welcher Routine soll es wann umschalten (vor der Messung? beim Spuelen?)?
   5. Relaisplatine: schaltet sie wirklich Low-Active (Pin auf Masse = Relais an)? Falls umgekehrt: inverted: false
      bei allen drei Relais. Beim ersten Test mit minutes 0.5 am Klicken/der LED erkennbar.
-  6. ERLEDIGT 25.11. abends: "Bronkhorst zu" am Ende der Spuelung muss nicht sein, er darf offen bleiben (Rafael).
+  6. ERLEDIGT 25.11. abends: "Bronkhorst zu" am Ende der Spuelung muss nicht sein, er darf offen bleiben.
      Der Befehl set_setpoint 0 ist aus gas_spuelung (Messstand II) raus; das Routinenende oeffnet ihn ohnehin ganz.
      Kein Eingriff in bronkhorst_mfc.py. In config.yml (Messstand I) steht der Befehl noch (Frage 7).
-  7. ERLEDIGT 25.11. abends (Rafael): gashandler, gas_spuelung, gas_messweg aus config.yml und config.dummy.yml
+  7. ERLEDIGT 25.11. abends: gashandler, gas_spuelung, gas_messweg aus config.yml und config.dummy.yml
      (Messstand I) entfernt. mfc2 bleibt in config.yml mit enabled: false stehen (Bronkhorst 2 ist am Pi 2); die
      zwoelf Routinen, die ihn brauchen (test_mfc2_*, stop_mfc2, Drei-Zellen-*_3x, test_gasweg_z2, test_gc_ventile_3x),
-     werden dort uebersprungen - die Drei-Zellen-Routinen sind laut Rafael erstmal nicht dran. In config.dummy.yml
+     werden dort uebersprungen - die Drei-Zellen-Routinen sind laut Angabe erstmal nicht dran. In config.dummy.yml
      bleibt mfc2 aktiv (Dummy-Port 12356), damit sich die 3x-Routinen ohne Geraete weiter testen lassen.
   8. Spuelrate: `gasrate` 50 mL/min ist der Vollausschlag von mfc2 (50 mln/min). Passt das, oder weniger?
   9. Erster Test im Labor (Abschnitt 4): Backend neu starten ("LABS beenden"/"LABS starten"), Routinen im
      Frontend laden (gas_spuelung, gas_messweg sind neue Namen fuer Messstand II), gas_spuelung mit minutes 0.5.
 
 
-9. Erster Test am Geraet - 25.11.2026, 16:00-16:04 (Rafael am Pi 2)
+9. Erster Test am Geraet - 25.11.2026, 16:00-16:04 (am Pi 2)
 -------------------------------------------------------------------
 Backend-Neustart 16:00:00 mit der neuen Config: mfc2 (Bronkhorst 2, BG01B1W6) Ready; Relais GPIO 27, 17, 22
 angelegt und in den sicheren Zustand A gefahren; Pumpe lief NICHT an (inverted: false fuer GPIO 17 stimmt);
 microgc deaktiviert -> nur gc_messung uebersprungen. Keine Fehler.
 
 Lauf gas_spuelung "test_gasspuelen-1-26", gasrate 50, minutes 0.5, Gas ZUGEDREHT:
-  16:03:17  GPIO 27 (Gashandler) und GPIO 17 (Low-Flow-Pumpe) auf B. Rafael: Relais hat geklickt, Pumpe ist
+  16:03:17  GPIO 27 (Gashandler) und GPIO 17 (Low-Flow-Pumpe) auf B. Relais hat geklickt, Pumpe ist
             angelaufen. mfc2: Zaehler 0, Sollwert 7D00 = 32000 = 50 mL/min bestaetigt (statusindex 05 = ok).
   16:03:47  nach 30 s beide Relais zurueck auf A (Pumpe stoppt), mfc2 Sollwert 0 gesendet, Routinenende oeffnet
             den Bronkhorst wieder ganz (7D00) - wie vorhergesagt (Abschnitt 6, Punkt 1).
@@ -306,17 +306,17 @@ Lauf gas_messweg "test_messweg-1-27", 16:12:54-16:12:55, Finished:
   d), e) - weiter am 26.11.2026.
 
 
-10. Routine gasanalyse und offene Fragen - Stand 30.11.2026 (Rafael / Claude am Pi 2)
+10. Routine gasanalyse und offene Fragen - Stand 30.11.2026 (am Pi 2)
 -------------------------------------------------------------------------------------
 Neu (Commit 7050ec3): Routine gasanalyse in config.messstand2.yml = gas_spuelung -> gas_messweg -> gc_messung als
-Unterroutinen. Parameter gasrate, minutes (Spuelen), method, name, tags (GC). Die GC-Messung gehoert immer dazu
-(Rafael). Die Observables der drei Teilroutinen werden uebernommen. Noch nicht am Geraet gelaufen.
+Unterroutinen. Parameter gasrate, minutes (Spuelen), method, name, tags (GC). Die GC-Messung gehoert immer dazu.
+Die Observables der drei Teilroutinen werden uebernommen. Noch nicht am Geraet gelaufen.
 Achtung: solange microgc enabled: false ist, wird gc_messung beim Backend-Start uebersprungen und damit auch
 gasanalyse - sie fehlt dann im Frontend. Seit 25.11. sind keine neuen Testergebnisse dokumentiert (die fuer den
 26.11. geplanten Tests a, c, d, e aus Abschnitt 9 stehen hier noch nicht).
 
-Offene Fragen an Rafael:
-  1. microGC (kommt laut Rafael gleich wieder an): bekommt er am Switch eine Adresse vom Pi (Lease in
+Offene Fragen:
+  1. microGC (kommt laut Angabe gleich wieder an): bekommt er am Switch eine Adresse vom Pi (Lease in
      /var/lib/NetworkManager/dnsmasq-eth0.leases) oder bleibt er bei 169.254.1.1? Im zweiten Fall braucht eth0 eine
      Link-Local-Adresse (Befehle in Abschnitt 8, Punkt 1). Danach enabled: false bei microgc entfernen, Backend neu
      starten, gasanalyse muss dann im Frontend erscheinen.
@@ -336,7 +336,7 @@ Offene Fragen an Rafael:
   9. Endzustand nach gasanalyse: Gashandler A (Messweg), Bronkhorst ganz offen, Pumpe aus - so gewollt?
 
 
-11. Antworten auf die Fragen aus Abschnitt 10 - Stand 30.11.2026 (Rafael / Claude am PC)
+11. Antworten auf die Fragen aus Abschnitt 10 - Stand 30.11.2026 (am PC)
 ----------------------------------------------------------------------------------------
 Am PC durchgesprochen, nichts am Geraet getestet, kein Code und keine Config geaendert. Die Nummern sind die der
 Fragen in Abschnitt 10.
@@ -344,7 +344,7 @@ Fragen in Abschnitt 10.
 Kurzfassung:   ERLEDIGT  3 (Gashandler B = Spuelweg), 5 (Spuelrate und -dauer), dazu "Bronkhorst zu"
                OFFEN     1, 2, 4, 6, 7, 8, 9
 
-Wortlaut der Anforderung (Notiz Rafael, 30.11. zitiert):
+Wortlaut der Anforderung (Notiz, 30.11. zitiert):
   "Gas-Spuelung vor der Reaktion -> Relais an (dafuer GPIO-Pin auf low oder); MFM Controller fuer 10 min auf
    50 mL / min, dann zu (waehrenddessen Anolyte-Pumpe an auf Flussrate wie waehrend experiment!)"
   "Wege aendern fuer Messung waehrend der Reaktion -> Relais off (GPIO-Pins high, oder?)"
@@ -361,7 +361,7 @@ Pinzustaende (Relaisplatine Low-Active, am 25.11. am Pi 2 getestet, Abschnitt 9)
 Zu 1 (microGC-Netz):       OFFEN, nicht besprochen.
 Zu 2 (GC-Methode):         OFFEN, nicht besprochen.
 
-Zu 3 (Gashandler: B = Spuelweg, A = Messweg?):   ERLEDIGT (Rafael 30.11.: abgehakt).
+Zu 3 (Gashandler: B = Spuelweg, A = Messweg?):   ERLEDIGT (30.11.: abgehakt).
   Die Frage hat drei Teile, nur der letzte war wirklich offen:
     a) Was soll bei welchem Schaltzustand passieren?  Steht in der Anforderung: Spuelung = Relais an,
        Messung = Relais off. Das ist die Vorgabe, keine Annahme von uns.
@@ -376,7 +376,7 @@ Zu 4 (mfc2 mit Gas):       OFFEN, braucht einen Lauf mit aufgedrehtem Stickstoff
 
 Zu 5 (Spuelrate und -dauer):   ERLEDIGT. Die Anforderung nennt 10 min bei 50 mL/min. Beide Werte sind Parameter
   (gasrate, minutes) von gas_spuelung und gasanalyse und werden beim Start so eingetragen.
-  "dann zu": passt so, wie es ist (Rafael 30.11.). Der Bronkhorst bleibt nach dem Spuelen offen, die Entscheidung
+  "dann zu": passt so, wie es ist (30.11.). Der Bronkhorst bleibt nach dem Spuelen offen, die Entscheidung
   vom 25.11. gilt weiter (Commit 80f8193, kein "Setpoint 0" am Ende von gas_spuelung).
 
 Zu 6 (Wartezeit zwischen gas_messweg und gc_messung):   OFFEN. Warum die Frage ueberhaupt:
@@ -398,14 +398,14 @@ Zu 6 (Wartezeit zwischen gas_messweg und gc_messung):   OFFEN. Warum die Frage u
 
 Zu 7 (Low-Flow-Pumpe):     OFFEN, zwei Punkte:
   a) Die Anforderung sagt "Anolyte-Pumpe an". In gas_spuelung laeuft an Messstand II die Low-Flow-Pumpe (GPIO 17,
-     seit 25.11.). Nirgends ist festgehalten, dass sie an Messstand II den Anolyten foerdert - das muss Rafael vom
+     seit 25.11.). Nirgends ist festgehalten, dass sie an Messstand II den Anolyten foerdert - das muss vom
      Aufbau her bestaetigen. (Der Name anolyte_pump in LABS gehoert zur zweiten Longer WT600-2J an Messstand I; die
      erste Version von gas_spuelung am 19.11. liess dort die dosing_pump mit einstellbarer Rate laufen.)
   b) Die Anforderung sagt "auf Flussrate wie waehrend experiment". LABS kann die Low-Flow-Pumpe nur ein- und
      ausschalten. Das passt nur, wenn die Rate an der Pumpe selbst fest eingestellt ist und im Experiment dieselbe
      gilt. Sonst ist dieser Teil der Anforderung noch nicht erfuellt.
   Weiter offen aus der Frage: soll die Pumpe auch waehrend gas_messweg / der GC-Messung laufen?
-  Nachtrag 30.11.: zu a) Rafael "ja passt" - im Gashandling laeuft nur die Low-Flow-Pumpe (gas_spuelung), pump1
+  Nachtrag 30.11.: zu a) "ja passt" - im Gashandling laeuft nur die Low-Flow-Pumpe (gas_spuelung), pump1
   (Dosierpumpe hinter dem 16-Wege-Ventil) laeuft nicht mit. b) bleibt offen.
 
 Zu 8 (ventil_waste, GPIO 22):   OFFEN. Was hinter der Frage steckt:
@@ -417,11 +417,11 @@ Zu 8 (ventil_waste, GPIO 22):   OFFEN. Was hinter der Frage steckt:
   c) Gehoert es zum Gas-Ablauf, und wann schaltet es?  Die Anforderung sagt fuer die Messung "Relais off
      (GPIO-PINS high)", Mehrzahl: bei der Messung sind offenbar alle Relais aus, also auch ventil_waste. Das passt
      zum jetzigen Stand (es steht dauerhaft auf A). Fuer das Spuelen steht nur "Relais an" in der Einzahl - ob
-     ventil_waste dort mitschalten soll, ist offen. Fachliche Frage an Rafael bzw. den Chemiker.
+     ventil_waste dort mitschalten soll, ist offen. Fachliche Frage.
   Teil a) laesst sich ohne Routine klaeren: am Ventil nachsehen, welcher Schlauch am stromlos offenen Anschluss
   haengt. Die Testroutine test_ventil_waste (B fuer 30 s, zurueck auf A) ist dafuer nur ein Vorschlag und NICHT
   angelegt. Bis c) geklaert ist, bleibt ventil_waste in keiner Routine und damit dauerhaft auf A.
-  ENTSCHEIDUNG Rafael 30.11. (spaeter am selben Tag): erstmal so lassen wie angenommen - A (Relais aus, Pin High) =
+  ENTSCHEIDUNG 30.11. (spaeter am selben Tag): erstmal so lassen wie angenommen - A (Relais aus, Pin High) =
   Waste, B (Relais an, Pin Low) = Phasentrenner; ventil_waste schaltet in keiner Routine und steht damit dauerhaft
   auf Waste. Am Ventil nachgesehen ist das weiterhin nicht. Stimmt die Verschlauchung nicht, laeuft im Ruhezustand
   alles zum Phasentrenner statt in den Abfall - beim ersten Lauf mit Fluessigkeit darauf achten.
@@ -438,19 +438,19 @@ Was als naechstes am Geraet zu tun ist (ersetzt die Liste "Naechste Tests" aus A
   4. gasanalyse ganz durchlaufen lassen, danach eine zweite gc_messung direkt hinterher (Frage 6).
 
 
-12. Erster Gaslauf an Messstand II - 30.11.2026 (am Pi, Rafael dabei)
+12. Erster Gaslauf an Messstand II - 30.11.2026 (am Pi)
 -----------------------------------------------------------------------
 Vorbereitung:
   - microGC gefunden: er holt sich per DHCP vom "shared" eth0 des Pi 10.42.0.217 (nicht 169.254.1.1), Commit 09c96ee.
     Status, Methodenliste und lastRun antworteten per HTTP, Backend: "Connected". Frage 1 damit erledigt.
-  - Zweite Pumpe fuers Gashandling: Rafael hat eine neue WT600-2J im USB-Hub stecken, sie soll beim Gas-Spuelen als
+  - Zweite Pumpe fuers Gashandling: Es steckt eine neue WT600-2J im USB-Hub, sie soll beim Gas-Spuelen als
     Anolyt-Pumpe mit Rate laufen. (Die Pumpe am Relais GPIO 17, in LABS lowflow_pumpe, ist die Watson Marlow.) Lesender Scan: Adapter BG01XVQG, 1200 Baud, Adresse 1.
     Als anolyte_pump angelegt, gas_spuelung hat jetzt den Parameter rate (mL/min), gasanalyse reicht ihn durch,
     Testroutine test_anolyte_pumpe (Commit 227d5d1). Damit ist Frage 7 b (Rate wie im Experiment) erfuellt.
     Treiber-Minimum 60 rpm = 53 mL/min beim angenommenen Schlauch 3,2x6,4: kleinere Raten laufen trotzdem mit 60 rpm.
     rate 0 = Pumpe bleibt aus (der Treiber schickt bei Volumen 0 keinen Befehl).
     pump1 (BT100-1F) bleibt die Dosierpumpe fuer Zugabe/Spuelen/pH. Die Low-Flow-Pumpe (Watson Marlow, GPIO 17)
-    lief in gas_spuelung zunaechst weiter mit; seit 15:20 (Rafael: fuers Spuelen nur die WT600) ist sie raus.
+    lief in gas_spuelung zunaechst weiter mit; seit 15:20 (fuers Spuelen nur die WT600) ist sie raus.
 
 Laeufe:
   14:45 test_gasanalyse-1-28 (gasanalyse): gas_spuelung und gas_messweg liefen durch, gc_messung FAILED: der GC hat
@@ -458,7 +458,7 @@ Laeufe:
         ("error.invalidSession"), um 14:38 beim Backend-Start hatte der Status noch HTTP 200 geliefert. Danach hat
         der GC um ca. 14:50 neu gebootet; seine Session-Liste (GET /scm/sessions) enthielt danach nur noch
         "fpgaModule:fpga4", keine system-manager-Session - sein eigener Start war unvollstaendig. Seit 15:00 antwortet
-        er nicht mehr (ausgeschaltet oder erneut im Start). Rafael: GC wird kurzfristig nicht gebraucht.
+        er nicht mehr (ausgeschaltet oder erneut im Start). GC wird kurzfristig nicht gebraucht.
         Folge: solange der GC beim Backend-Start keinen Status liefert, fehlen gc_messung UND gasanalyse (das
         Frontend zeigt gasanalyse trotzdem an, der Start scheitert dann mit "Unknown experiment type").
   14:57 pumptest-1-29 (test_anolyte_pumpe, rate 50, 0,5 min): Finished. Pumpe dreht sichtbar, rechtsherum, 60 rpm.
@@ -470,14 +470,14 @@ Laeufe:
           Der Bronkhorst selbst hat jeden Befehl beantwortet (kein Retry). Entweder Stickstoff zu oder Gasweg
           versperrt - zu klaeren. Frage 4 (mfc2 mit Gas) damit noch offen.
         - Anolyt-Pumpe lief die ganzen 2 min mit 60 rpm (wegen rate 50).
-        Beobachtung Rafael am Aufbau: "Ventile haben nicht geschaltet" und "die Watson Marlow ist angelaufen".
+        Beobachtung am Aufbau: "Ventile haben nicht geschaltet" und "die Watson Marlow ist angelaufen".
         Zur Pumpe: die Watson Marlow ist die Low-Flow-Pumpe am Relais GPIO 17, die gas_spuelung bis dahin per
-        hold_position B einschaltete - also nicht grundlos. Rafael: fuers Spuelen nur die WT600 -> lowflow_pumpe aus
+        hold_position B einschaltete - also nicht grundlos. Entscheidung: fuers Spuelen nur die WT600 -> lowflow_pumpe aus
         gas_spuelung entfernt, sie steht jetzt in keiner Routine mehr (dauerhaft aus). rate gehoert zur WT600.
         Zu den Ventilen: LABS hat geschaltet (Log), ob das Relais am Gashandler wirklich angezogen hat, muss am
         Geraet nachgesehen werden (am 25.11. hat es bei B geklickt). Moeglich ist auch, dass das Relais schaltet,
         aber der Gasweg dahinter nichts durchlaesst - das passt zu Fluss 0 am Bronkhorst.
-  15:08 Backend ueber "LABS beenden" gestoppt (Rafael).
+  15:08 Backend ueber "LABS beenden" gestoppt.
 
 Offen nach heute:
   - Warum kein Gasfluss (Flasche, Weg Flasche -> Bronkhorst -> Gashandler, Relais wirklich angezogen?).

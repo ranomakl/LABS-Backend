@@ -1,7 +1,7 @@
 # Vorhaben: Messstand II mit auf den Pi von Messstand I ziehen (30.11.2026)
 
-Stand: Ueberlegung, **nichts davon ist umgesetzt**. Zusammenfassung des Gespraechs Rafael / Claude vom 30.11.2026.
-Rafael: "dann machen wir das spaeter, jetzt nicht."
+Stand: Ueberlegung, **nichts davon ist umgesetzt**. Zusammenfassung des Gespraechs vom 30.11.2026.
+Entscheidung: "dann machen wir das spaeter, jetzt nicht."
 Geraetelisten unten: Stand der Konfigurationen nach ec74f31 (25.11.2026).
 
 ## Idee
@@ -38,8 +38,8 @@ Entscheidung steht noch aus.
    - Beides gleichzeitig geht nicht mit einem Profil in der jetzigen Form: eth0 braucht beide Netze
      (shared 10.42.0.1/24 UND zusaetzlich eine 169.254.x.y-Adresse). Dieselbe Frage ist fuer Pi 2 schon
      beschrieben, samt nmcli-Befehlen: docs/gashandling_19-11-2026.txt (microGC-Netz am Pi 2).
-   - Hardware zum Verbinden ist laut Rafael vorhanden ("das kriegen wir hin"). Genaue Bezeichnung des
-     Geraets noch klaeren (Rafael schrieb "ein .wav" - vermutlich ein Switch; ANNAHME Claude).
+   - Hardware zum Verbinden ist laut Angabe vorhanden ("das kriegen wir hin"). Genaue Bezeichnung des
+     Geraets noch klaeren (Notiz: "ein .wav" - vermutlich ein Switch; ANNAHME Claude).
 2. **Doppelte Namen.**
    - `liquiline`: in beiden Konfigurationen, aber zwei verschiedene Geraete (Adapter BG01XFU4 an Messstand I,
      BG02Q3TM an Messstand II). Eines umbenennen (z.B. `liquiline2`), samt aller Routinen, die es benutzen.

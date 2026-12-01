@@ -259,7 +259,7 @@ class _Schedule:
         self.failed = 0
         self.cancelled = False
         self.loaded = False      # Methode geladen und Geraet wieder im Leerlauf
-        # 16.10.2026 Abschlussmessung (Wunsch Rafael): nach dem Ende der Elektrolyse (until_minutes) und
+        # 16.10.2026 Abschlussmessung (Wunsch): nach dem Ende der Elektrolyse (until_minutes) und
         # nach dem letzten planmaessigen Lauf noch EIN Lauf "<prefix>_Ende <t> min". Nur mit until_minutes.
         # Entfaellt, wenn ein planmaessiger Zeitpunkt ohnehin >= until_minutes liegt (der misst schon
         # nach dem Ende). final_due: until_minutes sind um (Timer); final_pending: Lauf steht an
@@ -435,7 +435,7 @@ class Device(BaseDevice, SinglechannelBaseDevice):
                          Die Ventile sind eigene Geraete (z.B. raspi_gpio_relay_valve); Setup reicht sie
                          nach dem Verbinden ueber link_devices() herein.
         :param flush_s: Spuelzeit in Sekunden nach dem Umschalten der Ventile, bevor der Lauf startet.
-        :param switch_after_s: (27.10.2026, "Variante B", Entscheidung Rafael) > 0: so viele Sekunden nach dem
+        :param switch_after_s: (27.10.2026, "Variante B", Entscheidung) > 0: so viele Sekunden nach dem
                          Start eines Laufs werden die Ventile SCHON auf den naechsten Gasstrom gestellt - die
                          Probenahme des microGC ist dann vorbei, und die Leitung spuelt waehrend der Trennzeit.
                          Beim naechsten Lauf stehen die Ventile bereits, Umschalten + flush_s entfallen.

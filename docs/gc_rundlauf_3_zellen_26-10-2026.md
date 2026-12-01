@@ -1,6 +1,6 @@
 # Drei Zellen parallel - ein Backend, ein Experiment, GC im Kreis (26.10.2026)
 
-Ziel (Rafael, 26.10.2026): Am 28.10.2026 sollen drei Zellen gleichzeitig elektrolysiert werden.
+Ziel (26.10.2026): Am 28.10.2026 sollen drei Zellen gleichzeitig elektrolysiert werden.
 Vorhanden: 3 Netzteile (Joy-IT DPM8650, baugleich), 3 Bronkhorst (2x 50, 1x 20 mln/min), 3 Zellen,
 aber nur EINE Pumpe (pumpt fuer alle gleich), EINE Liquiline (Mehrkanal), EIN microGC. Der GC soll
 abwechselnd messen (Z1, Z2, Z3, Z1, ...); alle ~21 min je Zelle reicht. Ventile fuer die Umschaltung

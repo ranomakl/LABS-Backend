@@ -17,7 +17,7 @@ log_level: info
 # 13.10.2026 Schrittmodus (docs/vorschlag_schrittmodus_frontend.md): true = nach jedem fertigen Experiment
 # anhalten (Paused); der naechste Schritt startet erst mit "Start Experiments", Senden startet nie etwas.
 # false = Warteschlange laeuft von selbst durch (Verhalten bis 13.10.). Seit 16.10.2026 EINGESCHALTET
-# (Entscheidung Rafael 16.10.); Aenderung wird erst mit dem naechsten Backend-Start wirksam.
+# (Entscheidung 16.10.); Aenderung wird erst mit dem naechsten Backend-Start wirksam.
 step_mode: true
 
 devices:
@@ -58,7 +58,7 @@ devices:
       3.2x6.4: 0.8883          # Laborangabe: Standardschlauch, 60-600 rpm = 53,3-533 mL/min
     # Alter Dummy-Eintrag (LABS-DeviceDummys): address: 127.0.0.1:12352
 
-  # 27.10.2026 zweite WT600-2J fuer den Anolyten (Rolle im Ablauf noch offen - Rafael sagt spaeter, ob
+  # 27.10.2026 zweite WT600-2J fuer den Anolyten (Rolle im Ablauf noch offen - wird spaeter entschieden, ob
   # Dauerumwaelzen oder Befuellen, in welchen Schritten, welche Rate). Adapter BG01W2OJ an Hub 2.2.3,
   # Scan 27.10. 13:20: 1200 Baud 8E1, Adresse 1, antwortet stabil (10/10). Meldet "laeuft 60 rpm", obwohl
   # der Kopf steht - echter Start erst mit test_anolyte_speed pruefen.
@@ -66,7 +66,7 @@ devices:
     driver: longer_wt600
     address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01W2OJ-if00-port0
     pump_address: 1
-    tubing: "3.2x6.4"          # bestaetigt 28.10.2026 (Rafael): gleicher Schlauch wie dosing_pump
+    tubing: "3.2x6.4"          # bestaetigt 28.10.2026: gleicher Schlauch wie dosing_pump
     tubing_table:
       3.2x6.4: 0.8883
 
@@ -117,7 +117,7 @@ devices:
     # Messplan im Kreis misst (run_schedule_named ... streams: "alle"). Je Strom die Ventilstellungen, die
     # den Gasweg dieser Zelle zum GC oeffnen und die anderen schliessen. flush_s = Spuelzeit nach dem Umschalten.
     flush_s: 30
-    switch_after_s: 60       # 27.10.2026 Variante B (Rafael): 60 s nach dem Start eines Laufs schon auf den
+    switch_after_s: 60       # 27.10.2026 Variante B: 60 s nach dem Start eines Laufs schon auf den
                              # naechsten Gasstrom umschalten (Probenahme vorbei, Leitung spuelt waehrend der
                              # 7,6 min Trennung). 0 = wie vorher (erst vor dem Lauf umschalten + flush_s warten).
     streams:
@@ -140,7 +140,7 @@ devices:
     current_limit: 5.0
   mfc2:
     driver: bronkhorst_mfc
-    enabled: false             # 25.11.2026 (Rafael): Bronkhorst "2" haengt jetzt an Messstand II (Pi 2, config.messstand2.yml
+    enabled: false             # 25.11.2026: Bronkhorst "2" haengt jetzt an Messstand II (Pi 2, config.messstand2.yml
                                # als mfc2). Hier bleibt der Eintrag fuer den Fall, dass er zurueckkommt; bis dahin werden die
                                # Routinen, die mfc2 brauchen (test_mfc2_*, stop_mfc2, *_3x, test_gasweg_z2, test_gc_ventile_3x),
                                # beim Start uebersprungen - die Drei-Zellen-Routinen sind ohnehin erstmal nicht dran.
@@ -158,12 +158,12 @@ devices:
       baudrate: 38400
 
   # 26.10.2026 Ventile fuer den GC-Rundlauf: je Zelle ein Relaiskanal, der den Gasweg dieser Zelle zum GC
-  # oeffnet (Position B) oder schliesst (A). Hardware "kommt noch" (Rafael 26.10.) - bis dahin simulate: true,
+  # oeffnet (Position B) oder schliesst (A). Hardware "kommt noch" (26.10.) - bis dahin simulate: true,
   # damit der Rundlauf im Backend schon laeuft. Beim Verkabeln: simulate entfernen, pin/inverted/safe_state pruefen.
   ventil_z1:
     driver: raspi_gpio_relay_valve
     address: "GPIO17"
-    pin: 17                  # BCM 17 = Header-Pin 11 (Rafael 27.10.2026: Platine an Pins 11/13/15)
+    pin: 17                  # BCM 17 = Header-Pin 11 (27.10.2026: Platine an Pins 11/13/15)
     inverted: true           # Low-Active-Platine (28.10.2026): Pin auf Masse = Relais an = Position B.
     release_when_off: true   # Steuerseite der Platine haengt an 5 V, 3,3 V High reicht NICHT zum Ausschalten.
                              # Darum "aus" = Pin loslassen (Eingang) statt High. Software-Loesung, s.
@@ -175,7 +175,7 @@ devices:
   ventil_z2:
     driver: raspi_gpio_relay_valve
     address: "GPIO27"
-    pin: 27                  # BCM 27 = Header-Pin 13 (Rafael 27.10.2026: Platine an Pins 11/13/15)
+    pin: 27                  # BCM 27 = Header-Pin 13 (27.10.2026: Platine an Pins 11/13/15)
     inverted: true           # Low-Active-Platine (28.10.2026): Pin auf Masse = Relais an = Position B.
     release_when_off: true   # Steuerseite der Platine haengt an 5 V, 3,3 V High reicht NICHT zum Ausschalten.
                              # Darum "aus" = Pin loslassen (Eingang) statt High. Software-Loesung, s.
@@ -187,7 +187,7 @@ devices:
   ventil_z3:
     driver: raspi_gpio_relay_valve
     address: "GPIO22"
-    pin: 22                  # BCM 22 = Header-Pin 15 (Rafael 27.10.2026: Platine an Pins 11/13/15)
+    pin: 22                  # BCM 22 = Header-Pin 15 (27.10.2026: Platine an Pins 11/13/15)
     inverted: true           # Low-Active-Platine (28.10.2026): Pin auf Masse = Relais an = Position B.
     release_when_off: true   # Steuerseite der Platine haengt an 5 V, 3,3 V High reicht NICHT zum Ausschalten.
                              # Darum "aus" = Pin loslassen (Eingang) statt High. Software-Loesung, s.
@@ -468,9 +468,9 @@ experiments:
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
       - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
-  # 02.11.2026 Zwei-Kammer-Zelle, EIN Versuch (ANFORDERUNGEN "1er-Versuch mit 2-Kammern", Antworten Rafael
+  # 02.11.2026 Zwei-Kammer-Zelle, EIN Versuch (ANFORDERUNGEN "1er-Versuch mit 2-Kammern", Antworten
   # 29.10./02.11.): wie kolbe_elektrolyse_gc, dazu ein zweiter Bronkhorst am Katholytgas (nur Zaehler/Fluss, kein
-  # Sollwert). Zuordnung seit 19.11.2026 (Rafael): mfc1 (MFM1) = Katholytgas, mfc3 (MFM3) = Anolytgas; vorher mfc1 = Anolyt, mfc2 = Katholyt.
+  # Sollwert). Zuordnung seit 19.11.2026: mfc1 (MFM1) = Katholytgas, mfc3 (MFM3) = Anolytgas; vorher mfc1 = Anolyt, mfc2 = Katholyt.
   # Dazu zweiter pH-Sensor ph_z2 (Liquiline CH3 = AI4) mit seiner Temperatur temperature_z2 (AI6 - am Geraet
   # unter Setup/Outputs/Modbus AI 6 auf CH3 Temperatur legen, sonst Status "Not assigned") und beide Pumpen:
   # dosing_pump am Katholyt mit `rate`, anolyte_pump am Anolyt mit `rate_anolyte` (Zuordnung der Pumpen =
@@ -544,7 +544,7 @@ experiments:
       - [mfc1, reset_counter, [], {}]
       - [mfc1, measure_for_minutes, [], { minutes: "{minutes}" }]
 
-  # Schritt 8 mit Umwaelzen (13.10.2026, Wunsch Chemiker): Gas zaehlen, waehrend die Pumpe die
+  # Schritt 8 mit Umwaelzen (13.10.2026, Wunsch): Gas zaehlen, waehrend die Pumpe die
   # Fluessigkeit 'minutes' Minuten mit 'rate' mL/min umwaelzt. Zaehler auf 0, Fluss/Zaehler/Pumpe live,
   # am Ende stoppt die Pumpe. Frueher beenden mit "Stop Experiments". Technisch = kolbe_n2_spuelung,
   # eigener Name, damit der Schritt im Laborplan eindeutig ist. Durchgehender Pumpenlauf ueber mehrere
@@ -1008,7 +1008,7 @@ experiments:
       - [mfc3, start_measuring, [], { interval: 1.0 }]
       - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Test;LABS", final_run: "{final_run}", streams: "alle" }]
 
-  # 28.10.2026: Gasweg je Zelle OHNE Wechsel und OHNE GC (Rafael): Ventil N fest auf B fuer `minutes`,
+  # 28.10.2026: Gasweg je Zelle OHNE Wechsel und OHNE GC: Ventil N fest auf B fuer `minutes`,
   # die beiden anderen Ventile auf A (Ruhelage = Waste), Bronkhorst N auf `flow` mL/min und mitmessen.
   # Erwartung: Gas kommt am GC-Weg an (Mess-Bronkhorst), Waste von Zelle N bleibt trocken. Am Ende alle A.
   test_gasweg_z1:
