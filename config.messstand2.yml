@@ -329,8 +329,10 @@ experiments:
       - [liquiline, scan_ai_blocks, [], { blocks: 16 }]
 
   # ---- Netzteil-Tests (01.12.2026, wie test_psu_output/stop_psu_output an Messstand I) ------------------------------
-  # Konstantstrom mit Spannungsgrenze einschalten; das Experiment laeuft, bis man es stoppt (Stop schaltet den Ausgang
-  # ab). Zum Pruefen, ob der richtige Kasten antwortet: 2 V / 0 A starten und auf das Display schauen.
+  # Konstantstrom mit Spannungsgrenze einschalten. Ohne `minutes` kehrt der Befehl sofort zurueck: das Experiment
+  # endet nach ~1 s und das Routinenende schaltet den Ausgang wieder ab (Lauf psu-1-38 am 01.12.2026, 1 V / 0 A).
+  # Es ist also ein Kommunikationstest: drei Schreibbefehle (Strom, Spannung, Ausgang an) muessen mit ok antworten.
+  # Der Kasten an Messstand II hat kein Display.
   test_psu_output:
     conditions:
     stopconditions:

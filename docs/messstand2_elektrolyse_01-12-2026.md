@@ -37,7 +37,7 @@ Versuch ist Experimentparameter.
 
 | Routine | Zweck |
 |---|---|
-| test_psu_output | Konstantstrom `current` mit Spannungsgrenze `max_voltage` einschalten, laeuft bis Stop. Probe: 2 V / 0 A, Display muss reagieren. |
+| test_psu_output | Konstantstrom `current` mit Spannungsgrenze `max_voltage` einschalten. Ohne `minutes` endet das Experiment nach ~1 s und schaltet den Ausgang selbst wieder ab, es ist ein Kommunikationstest (Antwort ok auf alle Befehle). Der Kasten hat kein Display. |
 | stop_psu_output | Ausgang ausschalten. |
 | elektrolyse | Einkammertest ohne GC. |
 | elektrolyse_gc | Einkammertest mit microGC-Messplan. |
@@ -87,11 +87,14 @@ die WT600 wie die echte Konfiguration seit 30.11.2026.
 ## 4. Vor dem ersten Lauf pruefen
 
 1. Kasten eingeschaltet, Backend danach gestartet, psu1 im Log ohne Fehler.
-2. test_psu_output mit 2 V / 0 A: Display des Kastens reagiert, stop_psu_output schaltet ab.
+2. test_psu_output mit 1 V / 0 A (Zelle darf angeschlossen bleiben): im Log muessen w11, w10 und w12=1 mit ok
+   beantwortet werden; der Ausgang geht am Routinenende von selbst aus. stop_psu_output nur zur Sicherheit.
 3. Gasweg: Gashandler A, Bronkhorst ganz auf (gas_messweg zeigt setpoint = Vollausschlag). Erster
    gas_spuelung-Lauf am 30.11. hatte 0 Fluss am Bronkhorst (Gas zu oder Weg versperrt) - offen.
 4. Zelle, Elektroden, WT600-Schlauch angeschlossen, pH-Sonde im Reaktor.
 
 ## 5. Laeufe am Geraet
 
-(noch keiner)
+01.12.2026 13:33 Backend-Start mit psu1: alle zehn Geraete Ready (auch microGC). psu1 meldet 60 V / 5 A, Ausgang aus.
+01.12.2026 13:35 test_psu_output (psu-1-38) 1 V / 0 A: w11=0, w10=100, w12=1 alle ok, Messung 0 V / 0 A, nach ~1 s
+Finished und Ausgang aus. Kommunikation mit dem Kasten bestaetigt.
