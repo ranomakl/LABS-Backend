@@ -121,3 +121,18 @@ Offen / am Geraet zu pruefen:
   c) Sehr kleiner Fluss beim Messen: bei 1 A etwa 0,6 mL/min, das ist rund 1 % vom Messbereich (50 mL/min). Der
      Zaehler ist dort ungenau. Ausserdem ist der Bronkhorst auf N2 kalibriert, nicht auf das Produktgas
      (H2/CO2/...). Der Zaehlerwert ist also ein Richtwert, keine genaue Gasmenge.
+
+
+NACHTRAG - 01.12.2026 nach dem ersten Lauf (am Pi 2, Laeufe in docs/messstand2_elektrolyse_01-12-2026.md Abschnitt 5)
+======================================================================================================================
+Zu 6:  So gemacht: ansatz_neu -> gas_spuelung (10 min, 50 mL/min) -> elektrolyse_gc (vorher eingereiht, Start 30 s
+       nach dem Spuelende). Hat funktioniert, keine Routine "alles in einem" noetig.
+Zu b): Erledigt. Fluss in der Mess-Stellung ohne Reaktion geht gegen 0 (Bediener, vormittags). In der Elektrolyse
+       bei 1,65 A floss 27,4 mL/min Produktgas ueber den Bronkhorst zum GC, Zaehler 667,8 mL in 24,4 min.
+Zu c) und Frage 2 a: Die Abschaetzung "bei 1 A etwa 0,6 mL/min H2+O2" war falsch, Faktor 20. Richtig: 1 A liefert
+       I/(2F) = 5,2 umol/s H2 = 7,0 mL/min H2 (0 Grad C), dazu in der Kolbe-Reaktion bis zu 14 mL/min CO2 (1 Elektron
+       je CO2), am Anolyt gibt es kein O2 im Normalfall. Bei 1,65 A also 11,5 mL/min H2 plus bis 23 mL/min CO2;
+       gemessen wurden 27,4 mL/min (N2-Aequivalent, CO2 loest sich bei pH 9 teilweise). Der Fluss liegt damit bei
+       ~55 % vom Messbereich, nicht bei 1 %, der Zaehler ist brauchbar.
+Neu:   Die Abschlussmessung nach dem Abschalten zeigt Luft (O2 20,3 / N2 74,9): ohne Gasproduktion zieht der GC
+       Umgebungsluft. Offen, ob der Gasweg undicht ist oder der Reaktor schon offen war.
