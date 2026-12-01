@@ -162,6 +162,18 @@ devices:
       timeout: 10.0             # Antwort-Timeout pro Anfrage in s
     # Kein streams-Block: an Messstand II misst der GC einen Gasstrom (Messweg des Gashandlers), keine Zellenventile.
 
+  # ---- Elektrolyse (01.12.2026, Rafael: Einkammertest an Messstand II, Logik von Messstand I) ------------------------
+  # Joy-IT DPM86xx im grauen Kasten "DC SOURCE 48V", gleiches Modell wie die drei Kaesten an Messstand I. Der CH340-
+  # Wandler sitzt IM Kasten und hat keine Seriennummer -> by-path, Kasten IMMER in dieselbe Hub-Buchse (2.3.3, beschriften).
+  # 01.12.2026 am Pi 2 lesend bestaetigt (tools/lese_netzteil.py): Adresse 01, 9600 Baud, meldet max 60 V / 5 A,
+  # Sollwerte standen auf 48 V / 0,55 A, Ausgang aus. Taucht der Wandler auf, antwortet aber nicht: Kasten ist AUS.
+  psu1:
+    driver: joyit_dpm86
+    address: /dev/serial/by-path/platform-xhci-hcd.0-usb-0:2.3.3:1.0-port0   # ttyUSB1 am 01.12.
+    dpm_address: "01"
+    voltage_limit: 48.0        # Obergrenze fuer Sollwerte in V (wie Messstand I: Geraet kann 48 V laut Labor)
+    current_limit: 5.0         # Obergrenze fuer Sollwerte in A (5-A-Modell); Strom pro Versuch = Experimentparameter
+
   # Vorlage (Beispiele aus config.yml, Messstand I; Adressen hier NICHT uebernehmen):
   #
   # FTDI-Adapter mit Seriennummer -> by-id (USB-Buchse egal):
@@ -315,6 +327,29 @@ experiments:
       - [liquiline, ai16_value, float, ""]
     commands:
       - [liquiline, scan_ai_blocks, [], { blocks: 16 }]
+
+  # ---- Netzteil-Tests (01.12.2026, wie test_psu_output/stop_psu_output an Messstand I) ------------------------------
+  # Konstantstrom mit Spannungsgrenze einschalten; das Experiment laeuft, bis man es stoppt (Stop schaltet den Ausgang
+  # ab). Zum Pruefen, ob der richtige Kasten antwortet: 2 V / 0 A starten und auf das Display schauen.
+  test_psu_output:
+    conditions:
+    stopconditions:
+    parameters:
+      current: [float, A]
+      max_voltage: [float, V]
+    observables:
+      - [psu1, current, float, A]
+      - [psu1, voltage, float, V]
+    commands:
+      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}" }]
+
+  stop_psu_output:
+    conditions:
+    stopconditions:
+    parameters:
+    observables:
+    commands:
+      - [psu1, stop_current, [], {}]
 
   # ---- Zugabe ueber das Auswahlventil (06.11.2026) - siehe dosing: bei pump1 ------------------------------
   # Die Pumpe ist das einzige kommandierte Geraet; das Ventil stellt sie selbst (steht darum nur unter

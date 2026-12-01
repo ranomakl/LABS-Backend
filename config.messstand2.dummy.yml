@@ -136,6 +136,12 @@ devices:
     command_parameters:
       timeout: 10.0
 
+  # Elektrolyse (01.12.2026): Netzteil-Dummy wie in config.dummy.yml (es gibt keinen Joy-IT-Dummy, der TDK-Dummy
+  # kann dieselben Befehle output_constant_current/stop_current).
+  psu1:
+    driver: tdk_lambda_zplus
+    address: 127.0.0.1:12346
+
   # Vorlage (Beispiele aus config.yml, Messstand I; Adressen hier NICHT uebernehmen):
   #
   # FTDI-Adapter mit Seriennummer -> by-id (USB-Buchse egal):
@@ -273,6 +279,27 @@ experiments:
       - [liquiline, ai16_value, float, ""]
     commands:
       - [liquiline, scan_ai_blocks, [], { blocks: 16 }]
+
+  # Netzteil-Tests (01.12.2026) wie in config.messstand2.yml.
+  test_psu_output:
+    conditions:
+    stopconditions:
+    parameters:
+      current: [float, A]
+      max_voltage: [float, V]
+    observables:
+      - [psu1, current, float, A]
+      - [psu1, voltage, float, V]
+    commands:
+      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}" }]
+
+  stop_psu_output:
+    conditions:
+    stopconditions:
+    parameters:
+    observables:
+    commands:
+      - [psu1, stop_current, [], {}]
 
   # ---- Zugabe ueber das Auswahlventil (06.11.2026) - siehe dosing: bei pump1 ------------------------------
   # Die Pumpe ist das einzige kommandierte Geraet; das Ventil stellt sie selbst (steht darum nur unter
