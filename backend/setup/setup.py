@@ -11,7 +11,7 @@ from twisted.logger import (textFileLogObserver, FilteringLogObserver, LogLevelF
 from backend.devices.devicefactory import DeviceFactory
 from backend.experiments import experimentstates
 from backend.experiments.experimentfactory import ExperimentFactory
-from backend.helpers_exceptions import IObserver, StateMachineMixIn, BaseObservable
+from backend.helpers_exceptions import IObserver, StateMachineMixIn, BaseObservable, ausduennen
 from .setupstates import *
 from .setuptofrontend import SetupChannelFactory
 from backend.conditions.conditionhandler import ConditionHandler
@@ -19,6 +19,7 @@ from backend.conditions.conditionhandler import ConditionHandler
 
 def initialize_logger(level, filename):
     filter_predicate = LogLevelFilterPredicate(defaultLogLevel=LogLevel.levelWithName(level))
+    initialize_logger.filter_predicate = filter_predicate   # 01.12.2026: fuer Setup.set_log_level (Langzeitlauf)
 
     json_observer = jsonFileLogObserver(open(filename, "w"))
     json_observer = FilteringLogObserver(json_observer, [filter_predicate])
@@ -117,6 +118,19 @@ class Setup(IObserver, StateMachineMixIn, BaseObservable):
         else:
             self._current_experiment_index = new_index
     
+    def set_log_level(self, level=None, info_namespaces=()):
+        """01.12.2026 Langzeitlauf: Schwelle von backend_stdout.log und logs/log.json zur Laufzeit aendern.
+        level None = zurueck auf log_level der config. info_namespaces bleiben auf info (z.B. das Experiment
+        selbst und das Setup), damit Start, Ende und Zustandswechsel weiter im Log stehen."""
+        predicate = getattr(initialize_logger, "filter_predicate", None)
+        if predicate is None:
+            return
+        predicate.clearLogLevels()      # zurueck auf den Standard aus der config
+        if level is not None:
+            predicate.setLogLevelForNamespace("", LogLevel.levelWithName(level))
+            for namespace in info_namespaces:
+                predicate.setLogLevelForNamespace(namespace, LogLevel.info)
+
     def remote_start(self):
         return self.start()
 
@@ -200,10 +214,19 @@ class Setup(IObserver, StateMachineMixIn, BaseObservable):
                 continue
         return total
 
+    # 01.12.2026 (72-h-Lauf): hoechstens so viele Punkte je Observable in einer Antwort. Die Abfrage jede
+    # Sekunde liegt weit darunter; betroffen ist nur das Oeffnen/Neuladen der Monitoring-Seite (ganze
+    # Historie) - nach 50 h waeren das sonst Millionen Punkte, das Backend stuende sekundenlang.
+    MAX_UPDATES_PER_OBSERVABLE = 2000
+
     def remote_get_updates(self, component_observable_pairs: Optional[dict] = None, from_timestamp: Optional[str] = None, to_timestamp: Optional[str] = None):
         response = {"timestamp": time.time()}
         from_timestamp = float(from_timestamp) if from_timestamp is not None else None
         to_timestamp = float(to_timestamp) if to_timestamp is not None else None
+        # Erste Abfrage einer Seite (ohne from_timestamp): Historie ab dem Start des LAUFENDEN Experiments,
+        # nicht ab Backend-Start - die Messreihen der Geraete enthalten auch alle frueheren Laeufe.
+        if from_timestamp is None and self.current_experiment is not None and self.current_experiment.starting_time:
+            from_timestamp = self.current_experiment.starting_time - 1.0
         if self.current_experiment is None:
             response["current_experiment"] = ""
             response["experiment_started"] = ""
@@ -226,8 +249,9 @@ class Setup(IObserver, StateMachineMixIn, BaseObservable):
         updates = response["updates"] = defaultdict(dict)
         for componentname, observablenames in component_observable_pairs.items():
             for observablename in observablenames:
-                updates[componentname][observablename] = self.devices_and_channels[componentname].get_updates(
-                    observablename, from_timestamp, to_timestamp)
+                updates[componentname][observablename] = ausduennen(
+                    self.devices_and_channels[componentname].get_updates(observablename, from_timestamp, to_timestamp),
+                    self.MAX_UPDATES_PER_OBSERVABLE)
         return response
 
     def remote_station_components(self):

@@ -17,6 +17,8 @@ class ExperimentFactory:
         self.experiment_observable_details = experimentconfig["observables"] or []
         self.stopcondition_parameters = experimentconfig["stopconditions"] or []
         self.condition_parameters = experimentconfig["conditions"] or {}
+        # 01.12.2026: optionaler Block `aufzeichnung:` der Routine (verdichtete Messwerte fuer lange Laeufe)
+        self.aufzeichnung = experimentconfig.get("aufzeichnung")
 
         self.devices_and_channels = {}
 

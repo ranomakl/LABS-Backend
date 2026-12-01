@@ -25,11 +25,18 @@ riesig, 13.10.2026: 93 MB) - beim Verschicken beide Dateien mitnehmen oder nur d
 
 Raster: pro Zeile steht der jeweils LETZTE Wert vor dem Rasterzeitpunkt (wie im Frontend);
 "-" = noch kein Wert bis dahin. Geraetezustaende ("state") sind keine Spalte, nur eine Zaehlung.
+
+Verdichtete Laeufe (01.12.2026, config `aufzeichnung:` -> steht in lauf.json): die Rohwerte-CSV hat eine
+Zeile je Takt (takt_s) statt je Messwert; Spalten aus `nur_bei_messung` (microGC) sind nur in der Zeile
+gefuellt, in der gemessen wurde; Einheiten stehen im Spaltenkopf ("name [Einheit]") statt in eigenen
+Spalten. Lange Laeufe: Kurven zeigen hoechstens ~4000 Punkte (Minimum und Maximum je Abschnitt bleiben
+erhalten), die Tabelle im Bericht hoechstens ~5000 Zeilen (Raster wird groeber, steht in der Ueberschrift).
 """
 import argparse
 import base64
 import csv
 import datetime as dt
+import fnmatch
 import glob
 import html
 import io
@@ -63,6 +70,19 @@ class Lauf:
         self.start = self.info.get("starting_time") or (min(zeiten) if zeiten else os.path.getmtime(os.path.join(pfad, "values.json")))
         self.ende = self.info.get("finishing_time") or (max(zeiten) if zeiten else self.start)
         self.einheiten = {f"{o[0]}.{o[1]}": (o[3] if len(o) > 3 else "") for o in self.info.get("observables", [])}
+        # 01.12.2026 verdichtete Aufzeichnung (backend/experiments/aufzeichnung.py); fehlt bei aelteren Laeufen
+        aufz = self.info.get("aufzeichnung") or {}
+        self.roh_takt = float(aufz.get("takt_s") or 0)
+        self.verdichtet = self.roh_takt > 0
+        self.nur_bei_messung = {n for n in self.reihen
+                                if any(fnmatch.fnmatchcase(n, m) for m in aufz.get("nur_bei_messung") or [])}
+        # Einheiten-Reihen, die sich nie aendern (liquiline.*_unit): keine eigene Spalte, Einheit in den Kopf
+        self.feste_einheiten = set()
+        if self.verdichtet:
+            for name, reihe in self.reihen.items():
+                if name.endswith("_unit") and len({str(w) for _, w in reihe}) == 1:
+                    self.feste_einheiten.add(name)
+                    self.einheiten.setdefault(name[:-len("_unit")] + "_value", str(reihe[0][1]))
 
     @property
     def typ(self):
@@ -138,8 +158,10 @@ def _kennzahlen(reihe):
 
 
 def tabelle(lauf, takt):
-    """([spalten], [(uhrzeit, versuchszeit_s, {name: wert})]) - Raster 'letzter Wert bis dahin' oder alle Punkte."""
-    reihen = lauf.reihen
+    """([spalten], [(uhrzeit, versuchszeit_s, {name: wert})]) - Raster 'letzter Wert bis dahin' oder alle Punkte.
+    Spalten aus lauf.nur_bei_messung stehen nur in der Zeile, in der ein neuer Wert kam (sonst leer)."""
+    reihen = {n: r for n, r in lauf.reihen.items() if n not in lauf.feste_einheiten}
+    einzeln = lauf.nur_bei_messung
     zeiten = _messzeiten(lauf.daten)
     if not zeiten:
         return [], []
@@ -154,6 +176,8 @@ def tabelle(lauf, takt):
     for t in raster:
         for name, reihe in reihen.items():
             i = idx[name]
+            if name in einzeln:
+                letzter[name] = None
             while i < len(reihe) and reihe[i][0] <= t + 1e-6:
                 letzter[name] = reihe[i][1]
                 i += 1
@@ -269,7 +293,8 @@ def drucke_tabelle(spalten, zeilen):
 def csv_text(lauf, spalten, zeilen):
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";", lineterminator="\n")
-    w.writerow(["experiment", "datum_uhrzeit", "t_s"] + spalten)
+    kopf = [f"{c} [{lauf.einheit(c)}]" if lauf.verdichtet and lauf.einheit(c) else c for c in spalten]
+    w.writerow(["experiment", "datum_uhrzeit", "t_s"] + kopf)
     for t, s, werte in zeilen:
         w.writerow([lauf.id, _lokal(t, True), f"{s:.1f}"] + ["" if werte.get(c) is None else werte[c] for c in spalten])
     return buf.getvalue()
@@ -319,6 +344,40 @@ def _fmt_zeit(s):
     return f"{s // 60}:{s % 60:02d}"
 
 
+KURVE_MAX_PUNKTE = 4000
+
+
+def _ausduennen(pts, maximal=KURVE_MAX_PUNKTE):
+    """Lange Reihen fuer die Kurve ausduennen: je Abschnitt bleiben der kleinste und der groesste Wert
+    (in zeitlicher Reihenfolge), Spitzen gehen also nicht verloren. Kurze Reihen unveraendert."""
+    if len(pts) <= maximal:
+        return pts
+    breite = math.ceil(len(pts) / (maximal // 2))
+    out = []
+    for i in range(0, len(pts), breite):
+        teil = pts[i:i + breite]
+        lo, hi = min(teil, key=lambda p: p[1]), max(teil, key=lambda p: p[1])
+        out.extend(sorted({lo, hi}))
+    if out[0] != pts[0]:
+        out.insert(0, pts[0])
+    if out[-1] != pts[-1]:
+        out.append(pts[-1])
+    return out
+
+
+TABELLE_MAX_ZEILEN = 5000
+
+
+def _tabellen_takt(lauf, takt):
+    """Raster der Berichtstabelle: wie gewuenscht, bei langen Laeufen groeber (hoechstens TABELLE_MAX_ZEILEN)."""
+    if takt <= 0:
+        return takt
+    for schritt in (takt, 30, 60, 120, 300, 600, 900, 1800, 3600):
+        if schritt >= takt and lauf.dauer / schritt <= TABELLE_MAX_ZEILEN:
+            return schritt
+    return 3600
+
+
 def _svg_kurve(lauf, name, reihe, idx):
     """Eine Kurve (kleines Vielfaches) als SVG-String; Punkte fuer das Fadenkreuz stehen in data-pts."""
     W, H, L, R, T, B = 760, 190, 64, 72, 14, 30
@@ -332,6 +391,7 @@ def _svg_kurve(lauf, name, reihe, idx):
         if not pts:
             return ""
         ylo, yhi, yticks = _nice_ticks(min(p[1] for p in pts), max(p[1] for p in pts))
+    pts = _ausduennen(pts)
     xmax = max(lauf.dauer, pts[-1][0], 1.0)
     xticks, _ = _zeit_ticks(xmax)
     sx = lambda x: L + (W - L - R) * x / xmax
@@ -401,6 +461,7 @@ def _abschnitt(lauf, takt, nr, ordner=None):
                   f"<td>{_fmt(k['erster'])}</td><td>{_fmt(k['letzter'])}</td></tr>")
     kz.append("</tbody></table>")
     kurven = "".join(_svg_kurve(lauf, name, reihe, f"{nr}_{i}") for i, (name, reihe) in enumerate(lauf.reihen.items()))
+    takt = _tabellen_takt(lauf, takt)
     spalten, zeilen = tabelle(lauf, takt)
     tab = ["<table class='werte'><thead><tr><th>Uhrzeit</th><th>t</th>"]
     tab.extend(f"<th>{html.escape(c)}<br><span class='muted'>{html.escape(lauf.einheit(c))}</span></th>" for c in spalten)
@@ -434,7 +495,7 @@ def _abschnitt(lauf, takt, nr, ordner=None):
                    f"<div class='charts'>{gc_kurven}</div>"
                    f"<p class='dl'><a download='{sicher_gc(lauf)}_microgc.csv' href='data:text/csv;base64,{gc_csv}'>GC-Tabelle als CSV</a></p>"
                    f"<div class='scroll'>{''.join(gc_tab)}</div>")
-    _, alle = tabelle(lauf, 0)
+    _, alle = tabelle(lauf, lauf.roh_takt)   # verdichtete Laeufe: eine Zeile je Takt, sonst jeder Messwert
     sicher = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in lauf.id)
     roh_text = csv_text(lauf, spalten, alle)
     if len(roh_text) > ROH_EINBETTEN_MAX and ordner is not None:

@@ -1,5 +1,6 @@
 import time
 from abc import ABC, abstractmethod
+from bisect import bisect_right
 from collections import defaultdict
 
 from twisted.python import failure
@@ -59,6 +60,22 @@ class IState(ABC):
         raise NotImplementedError
 
 
+def _zeitstempel(time_value_pair):
+    return time_value_pair[0]
+
+
+def ausduennen(updates: list, maximal: int) -> list:
+    """Hoechstens ~maximal Punkte: jeder n-te, erster und letzter Punkt bleiben. Fuer die Kurven beim
+    Oeffnen der Monitoring-Seite (01.12.2026); kurze Listen (z.B. GC-Messungen) bleiben vollstaendig."""
+    if maximal <= 0 or len(updates) <= maximal:
+        return updates
+    schritt = -(-len(updates) // maximal)
+    duenn = updates[::schritt]
+    if duenn[-1] is not updates[-1]:
+        duenn.append(updates[-1])
+    return duenn
+
+
 class BaseObservable(IObservable, ABC):
     def __init__(self, *args, **kwargs):
         self._subscribers = []
@@ -104,13 +121,16 @@ class BaseObservable(IObservable, ABC):
         from_timestamp: float = None,
         to_timestamp: float = None
     ) -> list[tuple[float, float | str | failure.Failure]]:
-            updates = []
+            # 01.12.2026 (72-h-Lauf): Binaersuche statt Durchlauf der ganzen Liste. Die Reihen wachsen ueber
+            # die Laufzeit des Backends (nach 72 h ~500.000 Punkte je Observable); das Monitoring fragt jede
+            # Sekunde jede Observable ab und hielt damit den Reactor immer laenger an. Die Reihen sind
+            # zeitlich aufsteigend (update_observables haengt an); Ergebnis wie vorher: from < t <= to.
             from_timestamp = from_timestamp or 0
             to_timestamp = to_timestamp or time.time()
-            for time_value_pair in self.observables[variable_name]:
-                if from_timestamp < time_value_pair[0] <= to_timestamp:
-                    updates.append(time_value_pair)
-            return updates
+            reihe = self.observables[variable_name]
+            erster = bisect_right(reihe, from_timestamp, key=_zeitstempel)
+            letzter = bisect_right(reihe, to_timestamp, key=_zeitstempel)
+            return reihe[erster:letzter]
 
     def get_latest_update(self, variable_name: str) -> tuple[float, float | str | failure.Failure]:
         return self.observables[variable_name][-1]

@@ -530,6 +530,75 @@ experiments:
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
       - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
+  # 01.12.2026 Langzeitlauf (72 h): dieselbe Routine wie kolbe_elektrolyse_2k, aber mit verdichteter
+  # Aufzeichnung. Eigener Name, damit kolbe_elektrolyse_2k unveraendert jeden Messwert schreibt.
+  kolbe_elektrolyse_2k_lang:
+    # Nur diese Routine: verdichtete Aufzeichnung (values.json, Rohwerte-CSV, Bericht). Die Geraete werden
+    # unveraendert oft abgefragt (Monitoring, Ladung, Fehlererkennung). takt_s: 0 = jeder Messwert.
+    aufzeichnung:
+      takt_s: 5                  # ein Wert je Observable alle 5 s (z.B. 60 = einer pro Minute)
+      mittelwert: true           # true = Mittelwert der Messungen im Takt, false = letzter Wert im Takt
+      nur_bei_messung:           # nie mitteln, in der CSV nur in der Zeile der Messung eintragen
+        - "microgc.gc_*"
+      ohne:                      # gar nicht aufzeichnen: normierte GC-Werte (die gemessenen gc_<Stoff> bleiben)
+        - "microgc.gc_*_norm"
+      # Einheiten, Status und andere Texte: nur bei Aenderung (Einheit also einmal), in der CSV im Spaltenkopf.
+      zwischenspeichern_min: 5   # values.json alle 5 min schreiben (Absturz kostet hoechstens 5 min Messwerte)
+      log_level: warn            # waehrend des Laufs nur Warnungen/Fehler loggen (Lauf-Ordner, backend_stdout.log,
+                                 # logs/log.json) statt jeden Befehl - sonst ~18 GB in 72 h. Zeile loeschen = alles loggen.
+    conditions:
+    stopconditions:
+    parameters:
+      versuch: [str, ""]
+      gc_minutes: [str, ""]
+      current: [float, A]
+      max_voltage: [float, V]
+      minutes: [float, min]
+      rate: [float, mL/min]
+      rate_anolyte: [float, mL/min]
+    observables:
+      - [psu1, current, float, A]
+      - [psu1, voltage, float, V]
+      - [psu1, amount_of_charge, float, C]
+      - [mfc1, flow, float, mL/min]       # Katholytgas (MFM1)
+      - [mfc1, counter, float, mLn]
+      - [mfc3, flow, float, mL/min]       # Anolytgas (MFM3)
+      - [mfc3, counter, float, mLn]
+      - [dosing_pump, speed_rpm, int, rpm]
+      - [dosing_pump, flow_ml_min, float, mL/min]
+      - [anolyte_pump, speed_rpm, int, rpm]
+      - [anolyte_pump, flow_ml_min, float, mL/min]
+      - [liquiline, ph_ch1_value, float, pH]
+      - [liquiline, conductivity_value, float, mS/cm]
+      - [liquiline, temperature_value, float, degC]
+      - [liquiline, ph_ch1_status, str, ""]
+      - [liquiline, ph_z2_value, float, pH]
+      - [liquiline, ph_z2_status, str, ""]
+      - [liquiline, temperature_z2_value, float, degC]
+      - [microgc, gc_schedule, str, ""]
+      - [microgc, gc_runs_done, int, ""]
+      - [microgc, gc_run_name, str, ""]
+      - [microgc, gc_H2, float, "%"]
+      - [microgc, gc_O2, float, "%"]
+      - [microgc, gc_N2, float, "%"]
+      - [microgc, gc_CO2, float, "%"]
+      - [microgc, gc_Ethylene, float, "%"]
+      - [microgc, gc_Ethane, float, "%"]
+      - [microgc, gc_1_Penten, float, "%"]
+      - [microgc, gc_n_Pentan, float, "%"]
+      - [microgc, gc_n_Hexane, float, "%"]
+      - [microgc, gc_n_Heptane, float, "%"]
+    commands:
+      - [liquiline, start_measuring, [], { interval: 2.0 }]
+      - [mfc1, reset_counter, [], {}]
+      - [mfc1, start_measuring, [], { interval: 1.0 }]
+      - [mfc3, reset_counter, [], {}]
+      - [mfc3, start_measuring, [], { interval: 1.0 }]
+      - [dosing_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
+      - [anolyte_pump, run_for_minutes, [], { rate: "{rate_anolyte}", minutes: "{minutes}" }]
+      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
+      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
+
   # Schritt 8: Gas zaehlen ohne Pumpe (N2-Spuelung nach dem Ansaeuern, Plan: bis ~150 mLn).
   # Zaehler auf 0, dann 'minutes' Minuten Fluss/Zaehler live; frueher beenden mit "Stop Experiments".
   kolbe_gas_zaehlen:

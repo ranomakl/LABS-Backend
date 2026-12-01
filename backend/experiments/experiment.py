@@ -8,11 +8,14 @@ import sys
 
 from twisted.logger import FilteringLogObserver, LogLevelFilterPredicate, LogLevel, jsonFileLogObserver, globalLogPublisher, Logger, textFileLogObserver
 from twisted.internet import defer
+from twisted.internet.task import LoopingCall
+import os
 
 from backend.helpers_exceptions import StateMachineMixIn, IObserver, BaseObservable
 from backend.conditions.conditions import DevicesWaitingCondition, DevicesStateEqualsCondition
 from backend.devices import devicestate
 from .experimentstates import *
+from .aufzeichnung import Aufzeichnung
 
 
 class Experiment(StateMachineMixIn, BaseObservable, IObserver):
@@ -40,6 +43,11 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
         self.observed_devices = {**self.devices_and_channels, **self.observed_only_devices}
         self._device_to_name = {device: devicename for devicename, device in self.observed_devices.items()}
         self.observed_updates = {devicename: defaultdict(list) for devicename in self.observed_devices.keys()}
+        # 01.12.2026: verdichtete Aufzeichnung fuer lange Laeufe - Block `aufzeichnung:` im Eintrag der
+        # Routine (s. aufzeichnung.py). Routinen ohne den Block zeichnen wie bisher jeden Messwert auf.
+        self.aufzeichnung = Aufzeichnung(self.observed_updates, getattr(factory, "aufzeichnung", None))
+        self._zwischenspeichern = None    # LoopingCall, s. start_log_observer
+        self._log_gedrosselt = False
         super().__init__(initial_stateclass=Waiting)
         self.commands = commands
         self.subexperiments = subexperiments
@@ -60,7 +68,26 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
         return self._log_path
 
     def start_log_observer(self):
-        filter_predicate = LogLevelFilterPredicate(defaultLogLevel=LogLevel.levelWithName(self.factory.setup.config["log_level"]))
+        # 01.12.2026 Langzeitlauf: Routine mit aufzeichnung.log_level (z.B. warn) schreibt waehrend des Laufs
+        # nur noch ab dieser Stufe - im Lauf-Ordner und in backend_stdout.log / logs/log.json. Die Zeilen des
+        # Experiments und des Setups bleiben auf info. Dazu values.json alle N Minuten zwischenspeichern.
+        setup = self.factory.setup
+        lauf_level = self.aufzeichnung.einstellung["log_level"]
+        filter_predicate = LogLevelFilterPredicate(defaultLogLevel=LogLevel.levelWithName(lauf_level or setup.config["log_level"]))
+        if lauf_level:
+            bleiben = (self.log_name, "Experimental Setup")
+            for namespace in bleiben:
+                filter_predicate.setLogLevelForNamespace(namespace, LogLevel.info)
+            self.log.info("Langzeitlauf: ab jetzt bis zum Laufende nur noch Logzeilen ab '{stufe}' "
+                          "(Lauf-Ordner, backend_stdout.log, logs/log.json).", stufe=lauf_level)
+            if hasattr(setup, "set_log_level"):
+                setup.set_log_level(lauf_level, bleiben)
+                self._log_gedrosselt = True
+        minuten = self.aufzeichnung.einstellung["zwischenspeichern_min"]
+        if minuten > 0 and getattr(self, "superexperiment", None) is None:
+            self._zwischenspeichern = LoopingCall(self._save_observed_updates, zwischenstand=True)
+            self._zwischenspeichern.start(60.0 * minuten, now=False).addErrback(
+                lambda failure: self.log.error("Zwischenspeichern beendet: {err}", err=failure.getErrorMessage()))
 
         json_log_file = self.log_path / "log.json"
         json_observer = jsonFileLogObserver(json_log_file.open("w"))
@@ -72,8 +99,20 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
         self.text_log_observer = FilteringLogObserver(text_observer, [filter_predicate])
         globalLogPublisher.addObserver(self.text_log_observer)
 
-    def _save_observed_updates(self):
+    def _save_observed_updates(self, zwischenstand=False):
+        """values.json schreiben. zwischenstand=True (alle zwischenspeichern_min): Stand bis jetzt, ueber eine
+        .tmp-Datei und Umbenennen, damit nie eine halbe values.json liegt; Fehler nur melden."""
         values_file = self.log_path / "values.json"
+        if zwischenstand:
+            try:
+                tmp = self.log_path / "values.json.tmp"
+                with tmp.open("w") as file:
+                    json.dump(self.observed_updates, file)
+                os.replace(tmp, values_file)
+            except (OSError, TypeError, ValueError) as error:
+                self.log.warn("values.json konnte nicht zwischengespeichert werden: {error}", error=error)
+            return
+        self.aufzeichnung.abschliessen()
         with values_file.open("w") as file:
             json.dump(self.observed_updates, file)
 
@@ -112,6 +151,8 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
             "starting_time": self.starting_time,
             "finishing_time": self.finishing_time,
             "final_state": self.state.__name__ if self.finishing_time else None,
+            # 01.12.2026: wie values.json aufgezeichnet wurde (tools/auswertung.py richtet CSV/Bericht danach)
+            "aufzeichnung": self.aufzeichnung.einstellung if self.aufzeichnung.aktiv else None,
         }
         try:
             with (self.log_path / "lauf.json").open("w") as file:
@@ -124,6 +165,11 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
         globalLogPublisher.removeObserver(self.text_log_observer)
 
     def finish_experiment(self):
+        if self._zwischenspeichern is not None and self._zwischenspeichern.running:
+            self._zwischenspeichern.stop()
+        if self._log_gedrosselt:
+            self.factory.setup.set_log_level(None)   # zurueck auf log_level der config
+            self._log_gedrosselt = False
         self._stop_log_observer()
         self._save_observed_updates()
         self.save_run_info()
@@ -198,7 +244,7 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
         return self.deferred_success.addCallback(lambda _: Finished)
 
     def update(self, observable, observable_key, updated_value, timestamp):
-        self.observed_updates[self._device_to_name[observable]][observable_key].append((timestamp, updated_value))
+        self.aufzeichnung.eintragen(self._device_to_name[observable], observable_key, updated_value, timestamp)
         # 12.10.2026: auch "Shutdown". Ein Geraet, das waehrend des Laufs die Verbindung verliert oder
         # heruntergefahren wird, muss das Experiment beenden (uebrige Geraete abschalten, Messwerte
         # sichern) - vorher lief das Experiment in dem Fall einfach weiter.
