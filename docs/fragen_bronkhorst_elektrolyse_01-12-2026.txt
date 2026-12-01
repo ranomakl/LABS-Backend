@@ -105,6 +105,14 @@ Offen / am Geraet zu pruefen:
   a) Welche Farbe ist "Relais an"? Die Legende unten auf dem Kasten ist auf dem Foto nicht sicher lesbar (beide
      Eintraege sehen wie "ON" aus). Nach der Vorgabe (Spuelen = Relais an) muesste Rot = an, Schwarz = aus sein.
      Am Kasten ablesen.
+     -> BEANTWORTET 01.12.2026 (Bediener, am Kasten abgelesen): Schwarz = NO, Rot = NC. Die Legende heisst also
+        "NO" und "NC" (auf dem Foto steht sie auf dem Kopf, darum sah es wie "ON" aus).
+        NO = normally open  = dieser Weg ist offen, wenn die Ventile STROMLOS sind  -> Schwarz = Messen
+        NC = normally closed = dieser Weg ist nur offen, wenn die Ventile BESTROMT sind -> Rot = Spuelen
+        Das deckt sich mit Vorgabe und Config: Relais aus = Position A = Messen (schwarz), Relais an = Position B
+        = Spuelen (rot). elektrolyse / elektrolyse_gc mit Gashandler A sind damit richtig, Antwort zu 4 gilt.
+        Voraussetzung: die Ventile bekommen Strom, wenn das Relais ANGEZOGEN ist (ueblicher Anschluss am
+        Schliesser-Kontakt). Die Probe in b) zeigt das mit.
   b) Widerspruch zum 30.11.: oben steht, der Fluss sei nach gas_messweg bei 50 mL/min geblieben. Laut Schaltbild
      darf in der Mess-Stellung kein Stickstoff mehr fliessen. Entweder wurde der Wert direkt nach dem Umschalten
      gelesen (gas_messweg dauert 1-2 s), oder das Ventil hat nicht geschaltet (Beobachtung am 30.11.: "Ventile
