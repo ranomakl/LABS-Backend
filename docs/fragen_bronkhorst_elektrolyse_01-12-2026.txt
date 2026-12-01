@@ -62,3 +62,54 @@ Was heute (01.12.) ohne GC geht
 - ansatz_neu: erster Lauf mit dem portionierten Auffuellen (Commit 4dfa87e vom 25.11.).
 - gas_spuelung / gas_messweg ohne GC; gasanalyse und elektrolyse_gc fehlen, solange der GC beim Backend-Start
   aus ist (Frontend zeigt sie trotzdem, Backend lehnt sie ab).
+
+
+ANTWORTEN - 01.12.2026 (am PC, aus dem Schaltbild auf dem Gashandler-Kasten: docs/Foto_Labor.jpg)
+==================================================================================================
+Quelle ist NUR das Foto des aufgemalten Schaltbilds, am Geraet ist damit nichts gemessen. Der Kasten hat sechs
+Anschluesse (FROM PURGE GAS, TO MFM, FROM MFM, TO REACTOR, FROM REACTOR, TO microGC) und zwei eingezeichnete
+Wege, rot und schwarz:
+
+  ROT     (Spuelen):  Purge Gas -> TO MFM -> [Bronkhorst] -> FROM MFM -> TO REACTOR -> [Reaktor] -> FROM REACTOR
+                      -> TO microGC
+                      Der Stickstoff laeuft ueber den Bronkhorst (regelt auf gasrate), durch den Reaktor und ueber
+                      die GC-Leitung hinaus.
+  SCHWARZ (Messen):   FROM REACTOR -> TO MFM -> [Bronkhorst] -> FROM MFM -> TO microGC
+                      Das Gas aus dem Reaktor laeuft durch den Bronkhorst zum GC. Der Stickstoff ist abgesperrt.
+
+Der Kasten schaltet den Bronkhorst also UM: beim Spuelen haengt er hinter der Stickstoffflasche, beim Messen
+hinter dem Reaktor. Die Vermutung oben ("mfc2 sitzt an der N2-Zufuhr") stimmt nur fuer die Spuel-Stellung.
+
+Zu 1: Beides, je nach Stellung. Spuelen: an der N2-Zufuhr (vor dem Reaktor). Messen: am Gasauslass des Reaktors.
+Zu 2: Nein. In der Mess-Stellung ist das Purge Gas abgesperrt, waehrend der Elektrolyse laeuft kein Stickstoff als
+      Traegergas. Das Produktgas kommt nur durch den eigenen Druck ueber den Bronkhorst zum GC. Der Bronkhorst muss
+      dabei ganz auf sein, damit er das Zellgas nicht staut - das tun elektrolyse / elektrolyse_gc schon
+      (open_valve). Ein Parameter gasrate fuer die Elektrolyse ist nicht noetig.
+Zu 3: Der Reaktorauslass liegt auf dem Messweg: Reaktor -> Bronkhorst -> microGC. Kein Bypass am Reaktor vorbei.
+Zu 4: Elektrolyse in der Mess-Stellung (schwarzer Weg). In den Routinen steht Gashandler A - das passt, WENN
+      Schwarz = Relais aus ist (siehe "offen" unten).
+Zu 5: mfc2.counter zaehlt in der Elektrolyse das PRODUKTGAS, nicht Stickstoff. Beschriftung kann bleiben, ein
+      zweiter Bronkhorst am Auslass ist nicht noetig.
+Zu 6: Offen, Entscheidung des Bedieners. Stand der Besprechung: Reihenfolge im Gesamtversuch ist Ansatz /
+      pH-Regelung -> Gashandling -> Elektrolyse. Mit dem jetzigen Stand heisst das: gas_spuelung von Hand, direkt
+      danach elektrolyse_gc. gas_messweg dazwischen ist nicht noetig, elektrolyse(_gc) stellt Gashandler A,
+      Zaehler 0 und Bronkhorst auf selbst. Zwischen Spuelen und Elektrolyse moeglichst keine Pause, sonst kommt
+      wieder Luft in den Reaktor.
+
+Nebenwirkung, die zur Frage "Wartezeit vor der GC-Messung" gehoert (Gas-Doku Abschnitt 10/11, Frage 6): beim
+Spuelen geht der Stickstoff ueber die GC-Leitung hinaus, die Leitung zum GC ist nach dem Spuelen also mit N2
+gefuellt. Die ersten GC-Laeufe der Elektrolyse zeigen deshalb noch viel N2, bis das Produktgas die Leitung
+verdraengt hat - bei ~0,6 mL/min dauert das.
+
+Offen / am Geraet zu pruefen:
+  a) Welche Farbe ist "Relais an"? Die Legende unten auf dem Kasten ist auf dem Foto nicht sicher lesbar (beide
+     Eintraege sehen wie "ON" aus). Nach der Vorgabe (Spuelen = Relais an) muesste Rot = an, Schwarz = aus sein.
+     Am Kasten ablesen.
+  b) Widerspruch zum 30.11.: oben steht, der Fluss sei nach gas_messweg bei 50 mL/min geblieben. Laut Schaltbild
+     darf in der Mess-Stellung kein Stickstoff mehr fliessen. Entweder wurde der Wert direkt nach dem Umschalten
+     gelesen (gas_messweg dauert 1-2 s), oder das Ventil hat nicht geschaltet (Beobachtung am 30.11.: "Ventile
+     haben nicht geschaltet"). Probe: gas_spuelung kurz laufen lassen, danach ohne Reaktion den Fluss ansehen -
+     er muss in der Mess-Stellung gegen 0 gehen.
+  c) Sehr kleiner Fluss beim Messen: bei 1 A etwa 0,6 mL/min, das ist rund 1 % vom Messbereich (50 mL/min). Der
+     Zaehler ist dort ungenau. Ausserdem ist der Bronkhorst auf N2 kalibriert, nicht auf das Produktgas
+     (H2/CO2/...). Der Zaehlerwert ist also ein Richtwert, keine genaue Gasmenge.
