@@ -82,6 +82,14 @@ devices:
         carbonsaeure: 6
         leitsalz: 7
 
+  anolyte_pump:                # WT600-2J (echt: Adapter BG01XVQG), Dummy auf Port 12358 wie in config.dummy.yml.
+    driver: longer_wt600       # 01.12.2026 nachgetragen fuer elektrolyse/elektrolyse_gc (gas_spuelung nutzt sie seit 30.11.).
+    address: 127.0.0.1:12358
+    pump_address: 1
+    tubing: "3.2x6.4"
+    tubing_table:
+      3.2x6.4: 0.8883
+
   # Endress+Hauser Liquiline CM44x (zweites Geraet, Messstand II), Modbus RTU ueber FTDI-Adapter BG02Q3TM.
   # AM GERAET VERIFIZIERT 04.11.2026 14:20: antwortet bei 19200 Baud, 8E1, Adresse 247, Modus RTU
   # (Register 505 = 0), Byte order 1-0-3-2 (Register 506/507 Watchdog = 5,0 s). Klemmen am Modul 485MB:
@@ -566,3 +574,89 @@ experiments:
       - [microgc, load_method, [], { method_name: "{method}" }]
       - [microgc, run_method_named, [], { name: "{name}", tags: "{tags}" }]
       - [microgc, get_last_run_data, [], {}]
+
+  # ---- Elektrolyse, Einkammertest (01.12.2026, Rafael; Logik von kolbe_elektrolyse_ph / kolbe_elektrolyse_gc an
+  # Messstand I). Unterschiede zu Messstand I: Pumpe ist die WT600-2J anolyte_pump (`rate` mL/min, `minutes` lang,
+  # Routinenende stoppt sie), Gas zaehlt mfc2 auf dem Messweg: Gashandler auf A, Zaehler auf 0, Bronkhorst GANZ AUF
+  # (wie gas_messweg - der Regler darf das Zellgas nicht stauen; Messstand I liess den Sollwert einfach stehen),
+  # dann `minutes` lang Fluss/Zaehler lesen. Netzteil psu1: Konstantstrom `current` mit Spannungsgrenze
+  # `max_voltage`, schaltet nach `minutes` ab. Liquiline liefert hier nur pH (ein Kanal, kein Leitwert/Temperatur).
+  elektrolyse:
+    conditions:
+    stopconditions:
+    parameters:
+      current: [float, A]
+      max_voltage: [float, V]
+      minutes: [float, min]
+      rate: [float, mL/min]
+    observables:
+      - [psu1, current, float, A]
+      - [psu1, voltage, float, V]
+      - [psu1, amount_of_charge, float, C]
+      - [mfc2, flow, float, mL/min]
+      - [mfc2, counter, float, mLn]
+      - [mfc2, setpoint, float, mL/min]
+      - [gashandler, position, str, ""]
+      - [anolyte_pump, speed_rpm, int, rpm]
+      - [anolyte_pump, flow_ml_min, float, mL/min]
+      - [liquiline, ph_value, float, pH]
+      - [liquiline, ph_status, str, ""]
+    commands:
+      - [liquiline, start_measuring, [], { interval: 2.0 }]
+      - [gashandler, set_position, [], { position: A }]
+      - [mfc2, reset_counter, [], {}]
+      - [mfc2, open_valve, [], {}]
+      - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
+      - [anolyte_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
+      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
+
+  # Wie elektrolyse PLUS microGC-Messplan (wie kolbe_elektrolyse_gc an Messstand I). `gc_minutes`: 0 = DURCHGEHEND
+  # (Rafael 01.12.2026: immer wenn der GC bereit ist, naechster Lauf, bis `minutes` um sind, ~alle 8 min); Zahl N =
+  # alle N Minuten; Liste mit SEMIKOLON "0;10;20" = Versuchsplan. Jeder Lauf heisst "<versuch>_<t> min", Tags
+  # Kolbe;MP, am Ende eine Abschlussmessung (final_run). Das Experiment endet erst, wenn der letzte GC-Lauf abgeholt
+  # ist; Netzteil, Pumpe und Zaehler enden nach `minutes`. Ist der microGC beim Backend-Start nicht erreichbar,
+  # wird diese Routine uebersprungen (Log "fehlt: Geraet microgc") - dann elektrolyse ohne GC nehmen.
+  elektrolyse_gc:
+    conditions:
+    stopconditions:
+    parameters:
+      versuch: [str, ""]
+      gc_minutes: [str, ""]
+      current: [float, A]
+      max_voltage: [float, V]
+      minutes: [float, min]
+      rate: [float, mL/min]
+    observables:
+      - [psu1, current, float, A]
+      - [psu1, voltage, float, V]
+      - [psu1, amount_of_charge, float, C]
+      - [mfc2, flow, float, mL/min]
+      - [mfc2, counter, float, mLn]
+      - [mfc2, setpoint, float, mL/min]
+      - [gashandler, position, str, ""]
+      - [anolyte_pump, speed_rpm, int, rpm]
+      - [anolyte_pump, flow_ml_min, float, mL/min]
+      - [liquiline, ph_value, float, pH]
+      - [liquiline, ph_status, str, ""]
+      - [microgc, gc_schedule, str, ""]
+      - [microgc, gc_runs_done, int, ""]
+      - [microgc, gc_run_name, str, ""]
+      - [microgc, gc_H2, float, "%"]
+      - [microgc, gc_O2, float, "%"]
+      - [microgc, gc_N2, float, "%"]
+      - [microgc, gc_CO2, float, "%"]
+      - [microgc, gc_Ethylene, float, "%"]
+      - [microgc, gc_Ethane, float, "%"]
+      - [microgc, gc_1_Penten, float, "%"]
+      - [microgc, gc_n_Pentan, float, "%"]
+      - [microgc, gc_n_Hexane, float, "%"]
+      - [microgc, gc_n_Heptane, float, "%"]
+    commands:
+      - [liquiline, start_measuring, [], { interval: 2.0 }]
+      - [gashandler, set_position, [], { position: A }]
+      - [mfc2, reset_counter, [], {}]
+      - [mfc2, open_valve, [], {}]
+      - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
+      - [anolyte_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
+      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
+      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
