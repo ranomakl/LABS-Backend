@@ -727,3 +727,124 @@ experiments:
       - [anolyte_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
       - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
+
+  # ===========================================================================================
+  # Post-Handling: Ablauf NACH der Elektrolyse (Vorgabe und Antworten 07.12.2026, docs/fragen_posthandling_07-12-2026.txt)
+  # Ziel: alles aus dem Reaktor (= Reservoir) in den Phasentrenner spuelen, erst mit Cyclohexan, dann mit Wasser;
+  # das letzte, grosse Waschwasser geht in den Waste, zum Schluss Stickstoff. Aceton ist gestrichen.
+  # Geraete: anolyte_pump (WT600, waelzt um; NEGATIVE Rate = Drehrichtung umgekehrt = System leer pumpen),
+  # lowflow_pumpe (Watson Marlow am Relais GPIO 17, nur an/aus, pumpt den Reaktor leer), ventil_waste (GPIO 22:
+  # A = Relais aus = Waste, B = Relais an = Phasentrenner), pump1 + valve1 (Dosierung), gashandler + mfc2 (Stickstoff).
+  # Die vier post_-Routinen sind die Bausteine; sie laufen auch einzeln (zum Testen am Geraet). posthandling ruft sie
+  # als Unterroutinen nacheinander auf - sie muessen in dieser Datei VOR posthandling stehen.
+  # ACHTUNG Unterroutinen: nur das Ende der GANZEN Routine stellt die Geraete in den sicheren Zustand. Darum schaltet
+  # jeder Baustein selbst wieder ab (Pumpe aus), und das Ventil bleibt stehen, bis post_ventil es umstellt.
+  # ===========================================================================================
+
+  # Anolyt-Pumpe `minutes` Minuten mit `rate` mL/min, dann Stopp. Positive Rate = Umwaelzen wie in der Elektrolyse,
+  # negative Rate = Drehrichtung umgekehrt (System leer pumpen). 600 rpm = ca. 530 mL/min sind das Maximum.
+  # run_and_stop statt run_for_minutes: die Routine ist erst fertig, wenn die Pumpe den Stopp bestaetigt hat -
+  # sonst kollidiert der Stopp mit dem naechsten Pumpenbefehl (umwaelzen -> Richtung umdrehen).
+  post_umpumpen:
+    conditions:
+    stopconditions:
+    parameters:
+      rate: [float, mL/min]
+      minutes: [float, min]
+    observables:
+      - [anolyte_pump, speed_rpm, int, rpm]
+      - [anolyte_pump, flow_ml_min, float, mL/min]
+      - [anolyte_pump, clockwise, bool, ""]
+    commands:
+      - [anolyte_pump, run_and_stop, [], { rate: "{rate}", minutes: "{minutes}" }]
+
+  # Ventil Waste/Phasentrenner stellen: A = Waste (Relais aus), B = Phasentrenner (Relais an). Einzeln gestartet
+  # faellt das Relais am Routinenende sofort wieder ab (sicherer Zustand A) - zum Nachsehen am Ventil taugt das nicht.
+  post_ventil:
+    conditions:
+    stopconditions:
+    parameters:
+      position: [str, ""]
+    observables:
+      - [ventil_waste, position, str, ""]
+    commands:
+      - [ventil_waste, set_position, [], { position: "{position}" }]
+
+  # Low-Flow-Pumpe `minutes` Minuten an (pumpt den Reaktor leer), dann aus. Wohin es laeuft, bestimmt ventil_waste.
+  # Die Pumpe hat keine Rate in LABS: Flussrate geschaetzt 5 mL/min (noch auslitern) -> minutes = Volumen / 5.
+  post_reaktor_leeren:
+    conditions:
+    stopconditions:
+    parameters:
+      minutes: [float, min]
+    observables:
+      - [lowflow_pumpe, position, str, ""]
+      - [ventil_waste, position, str, ""]
+    commands:
+      - [lowflow_pumpe, hold_position, [], { position: B, minutes: "{minutes}" }]
+      - [lowflow_pumpe, set_position, [], { position: A }]
+
+  # Stickstoff-Spuelung zum Schluss: Gashandler auf Spuelweg (B), Bronkhorst Zaehler 0 und Setpoint `gasrate`,
+  # `minutes` lang. Wie gas_spuelung, aber OHNE Anolyt-Pumpe und ohne GC. Danach Gashandler wieder auf A.
+  post_n2_spuelung:
+    conditions:
+    stopconditions:
+    parameters:
+      gasrate: [float, mL/min]
+      minutes: [float, min]
+    observables:
+      - [gashandler, position, str, ""]
+      - [mfc2, flow, float, mL/min]
+      - [mfc2, counter, float, mLn]
+      - [mfc2, setpoint, float, mL/min]
+    commands:
+      - [gashandler, hold_position, [], { position: B, minutes: "{minutes}" }]
+      - [gashandler, set_position, [], { position: A }]
+      - [mfc2, reset_counter, [], {}]
+      - [mfc2, set_setpoint, [], { flow_ml_min: "{gasrate}" }]
+      - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
+
+  # Der ganze Ablauf in EINER Routine. Erst starten, wenn elektrolyse(_gc) Finished ist.
+  #   rate              Anolyt-Pumpe in mL/min, fuer Umwaelzen (vorwaerts) und Leerpumpen (rueckwaerts). Max. ca. 530.
+  #   vol_cyclohexan    mL Cyclohexan aus Port 8 (Vorgabe 10); pump1 spuelt wie immer mit Wasser nach
+  #   vol_wasser_1/_2   mL Wasser (Vorgabe 20 und 120); pump1 schafft 5,8 mL/min, 120 mL dauern ca. 21 min
+  #   leeren_...        Minuten Low-Flow-Pumpe je Entleerung: nach der Elektrolyse (start), nach Cyclohexan, nach dem
+  #                     ersten und nach dem zweiten Wasser. Bei 5 mL/min: 100 mL = 20 min.
+  #   n2_minuten        Stickstoff am Ende (Vorgabe 15), fest mit 50 mL/min = Vollausschlag mfc2
+  # Fest: Umwaelzen 2 min, Leerpumpen rueckwaerts 1 min, Cyclohexan an Port 8.
+  # Schritte der Vorgabe:  1 System leer pumpen (rueckwaerts) | 2 Ventil auf Phasentrenner, Reaktor leeren |
+  #   3 Cyclohexan | 4 umwaelzen, leer pumpen | 5 Reaktor leeren | 6 Wasser 1, umwaelzen, leer pumpen |
+  #   7 Reaktor leeren | 8 Wasser 2, umwaelzen, leer pumpen | 9 Ventil auf Waste, Reaktor leeren | 12 Stickstoff.
+  #   (10 und 11 waren Aceton, gestrichen.) Nur das zweite Waschwasser geht in den Waste.
+  posthandling:
+    conditions:
+    stopconditions:
+    parameters:
+      rate: [float, mL/min]
+      vol_cyclohexan: [float, mL]
+      vol_wasser_1: [float, mL]
+      vol_wasser_2: [float, mL]
+      leeren_start: [float, min]
+      leeren_cyclohexan: [float, min]
+      leeren_wasser_1: [float, min]
+      leeren_wasser_2: [float, min]
+      n2_minuten: [float, min]
+    observables:
+    commands:
+      - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
+      - [post_ventil, { position: B }]
+      - [post_reaktor_leeren, { minutes: "{leeren_start}" }]
+      - [zugabe, { port: 8, volume: "{vol_cyclohexan}" }]
+      - [post_umpumpen, { rate: "{rate}", minutes: 2 }]
+      - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
+      - [post_reaktor_leeren, { minutes: "{leeren_cyclohexan}" }]
+      - [spuelen, { volume: "{vol_wasser_1}" }]
+      - [post_umpumpen, { rate: "{rate}", minutes: 2 }]
+      - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
+      - [post_reaktor_leeren, { minutes: "{leeren_wasser_1}" }]
+      - [spuelen, { volume: "{vol_wasser_2}" }]
+      - [post_umpumpen, { rate: "{rate}", minutes: 2 }]
+      - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
+      - [post_ventil, { position: A }]
+      - [post_reaktor_leeren, { minutes: "{leeren_wasser_2}" }]
+      - [post_n2_spuelung, { gasrate: 50, minutes: "{n2_minuten}" }]

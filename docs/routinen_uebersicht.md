@@ -35,6 +35,11 @@ docs/zweikammer_2k_02-11-2026.md, docs/gc_rundlauf_3_zellen_26-10-2026.md.
 | `gas_messweg` | **Messstand II**: Gashandler auf Messweg (A), mfc2 Zaehler 0 + ganz auf, Sollwert zur Kontrolle lesen; danach gc_messung (25.11.2026 am Geraet getestet) | - |
 | `kolbe_gc_messung` | eine einzelne GC-Messung von Hand (Methode laden, Lauf mit Name/Tags, Daten holen) | method, name, tags |
 | `gc_messung` | Messstand II (config.messstand2.yml, 25.11.2026): dieselbe einzelne GC-Messung wie kolbe_gc_messung, neuer Name ohne Kolbe-Bezug; microGC dort bis zur Netzeinrichtung `enabled: false` | method, name, tags |
+| `posthandling` | **Messstand II** (07.12.2026, docs/fragen_posthandling_07-12-2026.txt): ganzer Ablauf nach der Elektrolyse in einer Routine. System rueckwaerts leer pumpen, Reaktor ueber die Low-Flow-Pumpe in den Phasentrenner leeren, Cyclohexan (Port 8) zugeben/umwaelzen/leeren, Wasser 1 ebenso, Wasser 2 ebenso aber in den Waste, zum Schluss Stickstoff 50 mL/min. Fest: umwaelzen 2 min, rueckwaerts 1 min | rate, vol_cyclohexan, vol_wasser_1, vol_wasser_2, leeren_start, leeren_cyclohexan, leeren_wasser_1, leeren_wasser_2, n2_minuten |
+| `post_umpumpen` | Messstand II, Baustein von posthandling: Anolyt-Pumpe `minutes` lang mit `rate`; negative Rate = Drehrichtung umgekehrt (leer pumpen) | rate, minutes |
+| `post_ventil` | Messstand II, Baustein: Ventil Waste/Phasentrenner stellen, A = Waste (Relais aus), B = Phasentrenner (Relais an). Einzeln gestartet faellt das Relais am Routinenende sofort wieder ab | position |
+| `post_reaktor_leeren` | Messstand II, Baustein: Low-Flow-Pumpe (Watson Marlow, GPIO 17) `minutes` lang an, dann aus. Flussrate geschaetzt 5 mL/min | minutes |
+| `post_n2_spuelung` | Messstand II, Baustein: wie gas_spuelung, aber ohne Anolyt-Pumpe und ohne GC | gasrate, minutes |
 | `..._3x` (kolbe_pumpe_zeit_3x, kolbe_n2_spuelung_3x, kolbe_gas_zaehlen_pumpe_3x) | dasselbe fuer drei Zellen: mfc1-3 und beide Pumpen | rate, rate_anolyte, minutes |
 
 ## Geraetetests (nicht fuer den Versuch)

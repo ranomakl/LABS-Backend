@@ -380,6 +380,31 @@ class Device(BaseDevice, SinglechannelBaseDevice):
         N2-Spuelung, Elektrolyse, Nachspuelen). Das Geraet ist solange Busy -> haelt das Experiment."""
         return self.dispense(rate, float(rate) * float(minutes), **kwargs)
 
+    def run_and_stop(self, rate, minutes, **kwargs):
+        """Wie run_for_minutes, aber der Stopp steht als NORMALER Befehl in der Warteschlange hinter der Wartezeit
+        (07.12.2026, Post-Handling). Negative rate = Drehrichtung umgekehrt. rate 0 oder minutes 0 = nichts tun.
+
+        Grund: run_for_minutes/dispense stoppt mit einem urgent-Befehl aus einem Callback - das Geraet gilt da
+        schon als fertig. Folgt in einer Unterroutine SOFORT der naechste Pumpenbefehl (umwaelzen -> Richtung
+        umdrehen), sind zwei Frames gleichzeitig unterwegs, die Antworten werden vertauscht zugeordnet und die
+        Verbindung bricht ab (Dummy-Lauf posttest-2, AlreadyCalledError). Hier ist die Routine erst fertig, wenn
+        die Pumpe den Stopp bestaetigt hat. run_for_minutes bleibt fuer die bestehenden Routinen unveraendert."""
+        rate, minutes = float(rate), float(minutes)
+        if rate == 0 or minutes <= 0:
+            return
+        self.continuous_flow(rate, **kwargs)
+        self.busy(TimeCondition("pumping finished", 60 * minutes))
+        # Stopp-Frame mit den Werten von JETZT bauen (Drehzahl/Richtung dieses Laufs); _running und das
+        # periodische Auslesen erst umstellen, wenn der Frame wirklich dran war.
+        stop = self.write("SET", command_values={"value": (self._speed_rpm, False, self._clockwise)})
+
+        def stopped(result):
+            self.stop_measuring()
+            self._running = False
+            return result
+        stop.deferred_result.addBoth(stopped)
+        return stop
+
     def stop_pumping(self, **kwargs):
         """Stop. Beendet auch das periodische Auslesen."""
         self.stop_measuring()

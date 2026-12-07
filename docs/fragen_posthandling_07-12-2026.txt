@@ -115,3 +115,58 @@ Parameter offen halten.
 - fragen_excel_vorlage_18-11-2026.txt: alle Antwortfelder noch leer.
 - Versuchsablauf_Messstand2_einfach_01-12-2026.txt (liegt ausserhalb der Repos) nennt noch die alte Schaetzung
   "ungefaehr 0,6 mL/min bei 1 A"; richtig sind rund 7 mL/min H2 plus CO2 (gemessen 27,4 mL/min bei 1,65 A).
+
+
+6. Umsetzung - 07.12.2026 (am PC, gegen die Geraete-Dummys; am Geraet noch NICHT gelaufen)
+-----------------------------------------------------------------------------------------
+Nach den Antworten oben gebaut, in config.messstand2.yml und config.messstand2.dummy.yml:
+
+  posthandling          der ganze Ablauf in einer Routine, ruft die Bausteine nacheinander auf
+  post_umpumpen         Anolyt-Pumpe `minutes` lang mit `rate`, negative Rate = Drehrichtung umgekehrt
+  post_ventil           Ventil Waste/Phasentrenner: A = Waste (Relais aus), B = Phasentrenner (Relais an)
+  post_reaktor_leeren   Low-Flow-Pumpe `minutes` lang an, dann aus
+  post_n2_spuelung      Stickstoff wie gas_spuelung, aber ohne Anolyt-Pumpe und ohne GC
+
+Ablauf von posthandling (Nummern der Vorgabe):
+   1  Anolyt-Pumpe rueckwaerts, 1 min
+   2  Ventil auf Phasentrenner, Low-Flow-Pumpe `leeren_start` min
+   3  `vol_cyclohexan` mL aus Port 8 (pump1 spuelt mit Wasser nach)
+   4  umwaelzen 2 min, rueckwaerts 1 min (einmal, keine Wiederholung)
+   5  Low-Flow-Pumpe `leeren_cyclohexan` min
+   6  `vol_wasser_1` mL Wasser, umwaelzen 2 min, rueckwaerts 1 min
+   7  Low-Flow-Pumpe `leeren_wasser_1` min
+   8  `vol_wasser_2` mL Wasser, umwaelzen 2 min, rueckwaerts 1 min
+   9  Ventil auf Waste, Low-Flow-Pumpe `leeren_wasser_2` min
+  12  Stickstoff 50 mL/min, `n2_minuten` min
+  (10 und 11, Aceton, sind gestrichen.)
+
+Entscheidungen dabei:
+- Wohin das zweite Waschwasser (120 mL) geht: in den WASTE (letzter Stand 07.12., wie Antwort zu Frage 3). Die
+  ersten drei Entleerungen gehen in den Phasentrenner.
+- Frage 5 ("max. Flow") blieb ohne Antwort -> `rate` ist ein Parameter; das Maximum der WT600 sind ca. 530 mL/min.
+- Die vier Entleerzeiten sind einzelne Parameter, weil die Volumina sehr verschieden sind (nach der Elektrolyse
+  ca. 100 mL, nach dem Cyclohexan ca. 12 mL). Bei geschaetzten 5 mL/min: Minuten = mL / 5.
+- Fest in der Routine: umwaelzen 2 min, rueckwaerts 1 min, Cyclohexan an Port 8, Stickstoff 50 mL/min.
+- Das Ventil bleibt von Schritt 2 bis Schritt 9 durchgehend bestromt (Phasentrenner).
+
+Neu im Treiber longer_wt600: run_and_stop (nur von post_umpumpen benutzt). Grund: run_for_minutes stoppt die Pumpe
+mit einem Eilbefehl, wenn das Geraet schon als fertig gilt. Folgt sofort der naechste Pumpenbefehl (umwaelzen ->
+Richtung umdrehen), kollidieren zwei Frames und die Verbindung bricht ab (Probelauf posttest-2). run_and_stop
+wartet die Bestaetigung des Stopps ab. run_for_minutes und alle bestehenden Routinen sind unveraendert.
+
+Probelaeufe gegen LABS-DeviceDummys (rate 100, Volumina 1/1/2 mL, Entleeren je 0,2 min, Stickstoff 0,3 min):
+- posttest-1: Failed bei der Zugabe - das simulierte Ventil hat nur 6 Positionen, Port 8 gibt es dort nicht (das
+  echte hat 16). Fuer die weiteren Laeufe lief der Dummy mit Port 6. Die Abschaltung nach dem Fehler war sauber
+  (Relais aus, Pumpen gestoppt).
+- posttest-2: Failed beim ersten Richtungswechsel (siehe run_and_stop).
+- posttest-3: Finished nach 12,4 min, alle 17 Schritte in der richtigen Reihenfolge, kein Fehler im Log.
+Test: backend/test/test_posthandling.py (Reihenfolge, Parameter der Unterroutinen, beide Configs gleich).
+
+Vor dem ersten Lauf am Geraet:
+- Bausteine einzeln probieren: post_umpumpen mit negativer Rate (dreht die Pumpe wirklich andersherum, und wird das
+  System dabei leer?), post_reaktor_leeren (Low-Flow-Pumpe laeuft, Flussrate auslitern).
+- Am Ventil nachsehen, dass stromlos wirklich Waste ist. post_ventil einzeln taugt dafuer nicht (Relais faellt am
+  Routinenende sofort ab) - im posthandling-Lauf nach Schritt 2 nachsehen.
+- Cyclohexan an Port 8 anstecken, Zuleitung fuellen (Routine vorfuellen, die 8 in eines der Felder port_a..f).
+- Die Routine erst starten, wenn elektrolyse(_gc) Finished ist. Die neuen Routinen gibt es erst nach einem
+  Backend-Neustart; im Frontend muessen die Routinen der Station dann neu geladen werden.
