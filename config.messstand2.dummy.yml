@@ -114,7 +114,7 @@ devices:
     driver: bronkhorst_mfc
     address: 127.0.0.1:12356   # LABS-DeviceDummys Bronkhorst-Dummy (Port fuer mfc2)
     node: "03"
-    max_flow_ml_min: 50.0
+    max_flow_ml_min: 20.0      # 07.12.2026: Bronkhorst "3" (20 mln/min), getauscht mit Bronkhorst "2"
   # Relais wie in config.messstand2.yml (neue Platine ohne 5-V-Problem: kein release_when_off), hier simuliert.
   gashandler:
     driver: raspi_gpio_relay_valve
@@ -739,12 +739,12 @@ experiments:
 
   # Der ganze Ablauf in EINER Routine. Erst starten, wenn elektrolyse(_gc) Finished ist.
   #   rate              Anolyt-Pumpe in mL/min, fuer Umwaelzen (vorwaerts) und Leerpumpen (rueckwaerts). Max. ca. 530.
-  #   vol_cyclohexan    mL Cyclohexan aus Port 8 (Vorgabe 10); pump1 spuelt wie immer mit Wasser nach
+  #   vol_cyclohexan    mL Cyclohexan aus Port 16 (Vorgabe 10; 07.12.2026: Port 16, nicht 8); pump1 spuelt wie immer mit Wasser nach
   #   vol_wasser_1/_2   mL Wasser (Vorgabe 20 und 120); pump1 schafft 5,8 mL/min, 120 mL dauern ca. 21 min
   #   leeren_...        Minuten Low-Flow-Pumpe je Entleerung: nach der Elektrolyse (start), nach Cyclohexan, nach dem
   #                     ersten und nach dem zweiten Wasser. Bei 5 mL/min: 100 mL = 20 min.
-  #   n2_minuten        Stickstoff am Ende (Vorgabe 15), fest mit 50 mL/min = Vollausschlag mfc2
-  # Fest: Umwaelzen 2 min, Leerpumpen rueckwaerts 1 min, Cyclohexan an Port 8.
+  #   n2_minuten        Stickstoff am Ende (Vorgabe 15), fest mit 20 mL/min = Vollausschlag mfc2 (seit 07.12. Bronkhorst "3")
+  # Fest: Umwaelzen 2 min, Leerpumpen rueckwaerts 1 min, Cyclohexan an Port 16.
   # Schritte der Vorgabe:  1 System leer pumpen (rueckwaerts) | 2 Ventil auf Phasentrenner, Reaktor leeren |
   #   3 Cyclohexan | 4 umwaelzen, leer pumpen | 5 Reaktor leeren | 6 Wasser 1, umwaelzen, leer pumpen |
   #   7 Reaktor leeren | 8 Wasser 2, umwaelzen, leer pumpen | 9 Ventil auf Waste, Reaktor leeren | 12 Stickstoff.
@@ -767,7 +767,7 @@ experiments:
       - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
       - [post_ventil, { position: B }]
       - [post_reaktor_leeren, { minutes: "{leeren_start}" }]
-      - [zugabe, { port: 8, volume: "{vol_cyclohexan}" }]
+      - [zugabe, { port: 16, volume: "{vol_cyclohexan}" }]
       - [post_umpumpen, { rate: "{rate}", minutes: 2 }]
       - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
       - [post_reaktor_leeren, { minutes: "{leeren_cyclohexan}" }]
@@ -780,4 +780,4 @@ experiments:
       - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
       - [post_ventil, { position: A }]
       - [post_reaktor_leeren, { minutes: "{leeren_wasser_2}" }]
-      - [post_n2_spuelung, { gasrate: 50, minutes: "{n2_minuten}" }]
+      - [post_n2_spuelung, { gasrate: 20, minutes: "{n2_minuten}" }]

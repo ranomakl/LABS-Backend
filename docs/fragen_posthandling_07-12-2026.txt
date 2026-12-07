@@ -130,14 +130,14 @@ Nach den Antworten oben gebaut, in config.messstand2.yml und config.messstand2.d
 Ablauf von posthandling (Nummern der Vorgabe):
    1  Anolyt-Pumpe rueckwaerts, 1 min
    2  Ventil auf Phasentrenner, Low-Flow-Pumpe `leeren_start` min
-   3  `vol_cyclohexan` mL aus Port 8 (pump1 spuelt mit Wasser nach)
+   3  `vol_cyclohexan` mL aus Port 16 (pump1 spuelt mit Wasser nach)
    4  umwaelzen 2 min, rueckwaerts 1 min (einmal, keine Wiederholung)
    5  Low-Flow-Pumpe `leeren_cyclohexan` min
    6  `vol_wasser_1` mL Wasser, umwaelzen 2 min, rueckwaerts 1 min
    7  Low-Flow-Pumpe `leeren_wasser_1` min
    8  `vol_wasser_2` mL Wasser, umwaelzen 2 min, rueckwaerts 1 min
    9  Ventil auf Waste, Low-Flow-Pumpe `leeren_wasser_2` min
-  12  Stickstoff 50 mL/min, `n2_minuten` min
+  12  Stickstoff 20 mL/min, `n2_minuten` min
   (10 und 11, Aceton, sind gestrichen.)
 
 Entscheidungen dabei:
@@ -146,7 +146,7 @@ Entscheidungen dabei:
 - Frage 5 ("max. Flow") blieb ohne Antwort -> `rate` ist ein Parameter; das Maximum der WT600 sind ca. 530 mL/min.
 - Die vier Entleerzeiten sind einzelne Parameter, weil die Volumina sehr verschieden sind (nach der Elektrolyse
   ca. 100 mL, nach dem Cyclohexan ca. 12 mL). Bei geschaetzten 5 mL/min: Minuten = mL / 5.
-- Fest in der Routine: umwaelzen 2 min, rueckwaerts 1 min, Cyclohexan an Port 8, Stickstoff 50 mL/min.
+- Fest in der Routine: umwaelzen 2 min, rueckwaerts 1 min, Cyclohexan an Port 16, Stickstoff 20 mL/min.
 - Das Ventil bleibt von Schritt 2 bis Schritt 9 durchgehend bestromt (Phasentrenner).
 
 Neu im Treiber longer_wt600: run_and_stop (nur von post_umpumpen benutzt). Grund: run_for_minutes stoppt die Pumpe
@@ -167,6 +167,18 @@ Vor dem ersten Lauf am Geraet:
   System dabei leer?), post_reaktor_leeren (Low-Flow-Pumpe laeuft, Flussrate auslitern).
 - Am Ventil nachsehen, dass stromlos wirklich Waste ist. post_ventil einzeln taugt dafuer nicht (Relais faellt am
   Routinenende sofort ab) - im posthandling-Lauf nach Schritt 2 nachsehen.
-- Cyclohexan an Port 8 anstecken, Zuleitung fuellen (Routine vorfuellen, die 8 in eines der Felder port_a..f).
+- Cyclohexan an Port 16 anstecken, Zuleitung fuellen (Routine vorfuellen, die 16 in eines der Felder port_a..f).
 - Die Routine erst starten, wenn elektrolyse(_gc) Finished ist. Die neuen Routinen gibt es erst nach einem
   Backend-Neustart; im Frontend muessen die Routinen der Station dann neu geladen werden.
+
+Nachtrag 07.12.2026 (nach dem ersten Commit 5b56fd8), zwei Aenderungen:
+- Cyclohexan haengt an Ventil-Port 16, nicht 8 (Antwort zu Frage 8 damit ueberholt). In posthandling geaendert.
+  Die Probelaeufe oben liefen noch mit dem Stand Port 8 (am Dummy Port 6).
+- Bronkhorst getauscht: Bronkhorst "3" (M18216421B, 20 mln/min, Adapter BG01B8RX) ist jetzt an Messstand II und
+  heisst dort weiter mfc2; Bronkhorst "2" (M18212352C, 50 mln/min, Adapter BG01B1W6) ist an Messstand I und heisst
+  dort mfc3 (Anolytgas). Die Namen in den Routinen bleiben. Angenommen ist, dass die FTDI-Adapter mit den Geraeten
+  umziehen (wie am 25.11.) - an beiden Pis lesend pruefen (tools/lese_mfc.py).
+  Folgen an Messstand II: Messbereich 20 statt 50 mL/min. Die Stickstoff-Spuelung in posthandling steht darum auf
+  20 mL/min; gas_spuelung begrenzt eine gasrate ueber 20 auf 20 (10 min sind dann 200 statt 500 mL). In der
+  Elektrolyse am 01.12. flossen 27,4 mL/min Produktgas bei 1,65 A - das liegt UEBER dem Messbereich. Der Zaehler
+  zeigt dann zu wenig, und ob der kleinere Bronkhorst das Zellgas staut, ist am Geraet zu pruefen.

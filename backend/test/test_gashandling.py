@@ -72,10 +72,10 @@ class GashandlingConfigTests(unittest.TestCase):
         devices = config["devices"]
         for name in RELAIS:
             self.assertFalse(devices[name].get("simulate"), f"echte Config darf {name} nicht simulieren")
-        # Bronkhorst "2" von Messstand I, am 25.11.2026 am Pi 2 lesend bestaetigt (M18212352C, 50 mln/min, Knoten 03)
+        # 07.12.2026 getauscht: Bronkhorst "3" (M18216421B, 20 mln/min, Adapter BG01B8RX); vorher Bronkhorst "2" (BG01B1W6, 50)
         mfc = devices["mfc2"]
-        self.assertEqual(mfc["address"], "/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B1W6-if00-port0")
-        self.assertEqual((mfc["node"], mfc["max_flow_ml_min"], mfc["serial_parameters"]["baudrate"]), ("03", 50.0, 38400))
+        self.assertEqual(mfc["address"], "/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B8RX-if00-port0")
+        self.assertEqual((mfc["node"], mfc["max_flow_ml_min"], mfc["serial_parameters"]["baudrate"]), ("03", 20.0, 38400))
         self.assertNotIn("enabled", mfc)
         self.assertNotIn("mfc1", devices)
         # microGC bleibt deaktiviert, bis eth0 am Pi 2 die Link-Local-Adresse hat

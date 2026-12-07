@@ -112,12 +112,17 @@ devices:
 
   # ---- Gashandling (Vorgabe 16.-20.11.2026; am 19.11. zuerst in config.yml/Messstand I gebaut, am 25.11.2026 hierher
   # umgezogen - docs/gashandling_19-11-2026.txt, Abschnitt 7) -------------------------------------------------------
-  mfc2:                        # Bronkhorst "2" (Etikett), bisher mfc2 an Messstand I - seit 25.11.2026 hier.
-    driver: bronkhorst_mfc     # Am 25.11.2026 am Pi 2 lesend bestaetigt (tools/lese_mfc.py): Seriennummer M18212352C,
-                               # Capacity 50 mln/min N2, Knoten 03, 38400 Baud, Sollwert stand auf 32000 = ganz auf.
-    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B1W6-if00-port0   # ttyUSB2 am 25.11.
+  mfc2:                        # 07.12.2026 GETAUSCHT: hier haengt jetzt Bronkhorst "3" (Etikett; M18216421B, 20 mln/min N2,
+                               # bisher mfc3 an Messstand I). Bronkhorst "2" (M18212352C, 50 mln/min, Adapter BG01B1W6,
+                               # seit 25.11.2026 hier) ist dafuer an Messstand I (dort mfc3). Der NAME mfc2 bleibt, weil
+                               # alle Routinen hier so heissen. ANNAHME: der FTDI-Adapter BG01B8RX zieht mit dem Geraet
+                               # um (wie am 25.11.) - am Pi 2 mit tools/lese_mfc.py pruefen.
+                               # FOLGE: Messbereich nur noch 20 mL/min. gasrate ueber 20 wird auf 20 begrenzt; in der
+                               # Elektrolyse flossen am 01.12. 27,4 mL/min Produktgas (1,65 A) - das ist ueber dem Bereich.
+    driver: bronkhorst_mfc     # Bronkhorst "3" an Messstand I bestaetigt 27.10.2026: Knoten 03, 38400 Baud, 20000 uln/min.
+    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B8RX-if00-port0   # Adapter von Bronkhorst "3" (bis 07.12.: BG01B1W6)
     node: "03"                 # FLOW-BUS-Knotenadresse, zwei Hex-Zeichen
-    max_flow_ml_min: 50.0      # Typenschild / Capacity100% vom Geraet
+    max_flow_ml_min: 20.0      # Bronkhorst "3": 20 mln/min N2 (bis 07.12.2026: 50.0, Bronkhorst "2")
     serial_parameters:
       baudrate: 38400          # am Geraet verifiziert (bei 187500 antwortet es nicht)
   # Relaisplatine an Messstand II (Pinbelegung docs/gashandling_19-11-2026.txt, 25.11.2026): ANDERE Platine als an
@@ -806,12 +811,12 @@ experiments:
 
   # Der ganze Ablauf in EINER Routine. Erst starten, wenn elektrolyse(_gc) Finished ist.
   #   rate              Anolyt-Pumpe in mL/min, fuer Umwaelzen (vorwaerts) und Leerpumpen (rueckwaerts). Max. ca. 530.
-  #   vol_cyclohexan    mL Cyclohexan aus Port 8 (Vorgabe 10); pump1 spuelt wie immer mit Wasser nach
+  #   vol_cyclohexan    mL Cyclohexan aus Port 16 (Vorgabe 10; 07.12.2026: Port 16, nicht 8); pump1 spuelt wie immer mit Wasser nach
   #   vol_wasser_1/_2   mL Wasser (Vorgabe 20 und 120); pump1 schafft 5,8 mL/min, 120 mL dauern ca. 21 min
   #   leeren_...        Minuten Low-Flow-Pumpe je Entleerung: nach der Elektrolyse (start), nach Cyclohexan, nach dem
   #                     ersten und nach dem zweiten Wasser. Bei 5 mL/min: 100 mL = 20 min.
-  #   n2_minuten        Stickstoff am Ende (Vorgabe 15), fest mit 50 mL/min = Vollausschlag mfc2
-  # Fest: Umwaelzen 2 min, Leerpumpen rueckwaerts 1 min, Cyclohexan an Port 8.
+  #   n2_minuten        Stickstoff am Ende (Vorgabe 15), fest mit 20 mL/min = Vollausschlag mfc2 (seit 07.12. Bronkhorst "3")
+  # Fest: Umwaelzen 2 min, Leerpumpen rueckwaerts 1 min, Cyclohexan an Port 16.
   # Schritte der Vorgabe:  1 System leer pumpen (rueckwaerts) | 2 Ventil auf Phasentrenner, Reaktor leeren |
   #   3 Cyclohexan | 4 umwaelzen, leer pumpen | 5 Reaktor leeren | 6 Wasser 1, umwaelzen, leer pumpen |
   #   7 Reaktor leeren | 8 Wasser 2, umwaelzen, leer pumpen | 9 Ventil auf Waste, Reaktor leeren | 12 Stickstoff.
@@ -834,7 +839,7 @@ experiments:
       - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
       - [post_ventil, { position: B }]
       - [post_reaktor_leeren, { minutes: "{leeren_start}" }]
-      - [zugabe, { port: 8, volume: "{vol_cyclohexan}" }]
+      - [zugabe, { port: 16, volume: "{vol_cyclohexan}" }]
       - [post_umpumpen, { rate: "{rate}", minutes: 2 }]
       - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
       - [post_reaktor_leeren, { minutes: "{leeren_cyclohexan}" }]
@@ -847,4 +852,4 @@ experiments:
       - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
       - [post_ventil, { position: A }]
       - [post_reaktor_leeren, { minutes: "{leeren_wasser_2}" }]
-      - [post_n2_spuelung, { gasrate: 50, minutes: "{n2_minuten}" }]
+      - [post_n2_spuelung, { gasrate: 20, minutes: "{n2_minuten}" }]

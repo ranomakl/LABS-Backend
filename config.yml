@@ -140,20 +140,23 @@ devices:
     current_limit: 5.0
   mfc2:
     driver: bronkhorst_mfc
-    enabled: false             # 25.11.2026: Bronkhorst "2" haengt jetzt an Messstand II (Pi 2, config.messstand2.yml
+    enabled: false             # 07.12.2026: dieser Eintrag zeigt jetzt auf Bronkhorst "3" (an Messstand II, dort mfc2);
+                               # Bronkhorst "2" ist zurueck und laeuft hier als mfc3. Vorher (25.11.2026): Bronkhorst "2" an Messstand II (Pi 2, config.messstand2.yml
                                # als mfc2). Hier bleibt der Eintrag fuer den Fall, dass er zurueckkommt; bis dahin werden die
                                # Routinen, die mfc2 brauchen (test_mfc2_*, stop_mfc2, *_3x, test_gasweg_z2, test_gc_ventile_3x),
                                # beim Start uebersprungen - die Drei-Zellen-Routinen sind ohnehin erstmal nicht dran.
-    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B1W6-if00-port0   # M18212352C, 50 mln/min N2 = Etikett "2" (bestaetigt 27.10.)
+    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B8RX-if00-port0   # M18216421B, 20 mln/min N2 = Etikett "3" - seit 07.12.2026 an Messstand II (dort mfc2)
     node: "03"
-    max_flow_ml_min: 50.0
+    max_flow_ml_min: 20.0
     serial_parameters:
       baudrate: 38400
   mfc3:
     driver: bronkhorst_mfc
-    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B8RX-if00-port0   # M18216421B, 20 mln/min N2 (Geraet meldet 20000 uln/min) = Etikett "3" (bestaetigt 27.10.)
+    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B1W6-if00-port0   # 07.12.2026 GETAUSCHT: M18212352C, 50 mln/min N2 = Etikett "2" (zurueck von Messstand II).
+                               # Der NAME mfc3 bleibt (Anolytgas in kolbe_elektrolyse_2k, Excel-Vorlage Spalte B). Bis 07.12.:
+                               # Bronkhorst "3", Adapter BG01B8RX, 20 mln/min. ANNAHME: Adapter BG01B1W6 zieht mit dem Geraet um.
     node: "03"
-    max_flow_ml_min: 20.0
+    max_flow_ml_min: 50.0
     serial_parameters:
       baudrate: 38400
 
@@ -690,7 +693,7 @@ experiments:
     commands:
       - [mfc1, stop_flow, [], {}]
 
-  # 27.10.2026: dieselben Tests fuer mfc2 (Etikett 2, 50 mln/min) und mfc3 (Etikett 3, 20 mln/min), dazu je ein
+  # 27.10.2026: dieselben Tests fuer mfc2 und mfc3 (seit 07.12.2026: mfc3 = Etikett 2, 50 mln/min; mfc2 = Etikett 3, 20 mln/min, deaktiviert), dazu je ein
   # Zaehlschritt mit Dauer (test_mfcN_zaehlen) - damit laesst sich die Zaehler-Einheit des 20ers pruefen:
   # bekanntes Volumen durchlassen, Zaehler (mLn) vergleichen.
 

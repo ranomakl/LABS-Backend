@@ -139,12 +139,12 @@ devices:
     driver: bronkhorst_mfc
     address: 127.0.0.1:12356
     node: "03"
-    max_flow_ml_min: 50.0
+    max_flow_ml_min: 20.0
   mfc3:
     driver: bronkhorst_mfc
     address: 127.0.0.1:12357
     node: "03"
-    max_flow_ml_min: 20.0
+    max_flow_ml_min: 50.0
   ventil_z1:
     driver: raspi_gpio_relay_valve
     address: "GPIO17"
