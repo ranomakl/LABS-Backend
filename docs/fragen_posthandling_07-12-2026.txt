@@ -45,21 +45,21 @@ dann jeweils die Pumpzeit berechnen):
 -------------
  1. Mengen mit Fragezeichen: 10 mL Cyclohexan, 20 mL und 120 mL Wasser sind im Vorschlag selbst unsicher.
 
-    Antwort: ____________________________________________________________________
+    Antwort: _____ja damit arbeiten wir erstmal!____________________________________________________________
 
  2. Flussrate der Low-Flow-Pump: "wsl 5 mL/min" ist eine Schaetzung, einmal auslitern. Auf welches Volumen bezieht
     sich "leer pumpen"? Bei 5 mL/min dauern 120 mL schon 24 min.
 
-    Antwort: ____________________________________________________________________
+    Antwort: __________________________________ja das wird dann noch getestet. Ja korrekt leer gepumpt soll das Rservoir (=Reaktor) werden bis nichts mehr drinn ist.__________________________________
 
  3. Ventil in den Schritten 5 und 7: gelesen als "bleibt von Schritt 2 bis 8 auf Phasentrenner", das 120-mL-Wasch-
     wasser aus Schritt 8 geht in Schritt 9 schon in den Waste. Steht nicht ausdruecklich da - stimmt das?
 
-    Antwort: ____________________________________________________________________
+    Antwort: ____________ja das stimmt erstmal________________________________________________________
 
  4. Wiederholung des Cyclohexan-Zyklus (4.1): wie oft, fest oder als Parameter?
 
-    Antwort: ____________________________________________________________________
+    Antwort: _____________nee einmal eben mit den 10ml _______________________________________________________
 
  5. "Max. Flow" der Anolyt-Pumpe: die WT600 kann 600 rpm, mit dem angenommenen Schlauch 3,2x6,4 sind das etwa
     530 mL/min. Ist das gemeint, oder die Rate aus der Elektrolyse?
@@ -69,11 +69,11 @@ dann jeweils die Pumpzeit berechnen):
  6. Flussrichtung umdrehen: der Treiber longer_wt600 kann das (negative Rate = andere Drehrichtung). Am Aufbau
     klaeren, ob rueckwaerts wirklich ins Gefaess zurueck entleert wird.
 
-    Antwort: ____________________________________________________________________
+    Antwort: ________________________________Ja genau einfach negative rate machen____________________________________
 
  7. Reservoir und Reaktor: dosiert wird ins "Reservoir", leer gepumpt wird der "Reaktor". Dasselbe Gefaess?
 
-    Antwort: ____________________________________________________________________
+    Antwort: ___________________________Ja das selbe_________________________________________
 
  8. Dosierung von Cyclohexan und Aceton:
     a) An welche Ports des 16-Wege-Ventils? Belegt sind 1-7.
@@ -81,18 +81,18 @@ dann jeweils die Pumpzeit berechnen):
     c) pump1 spuelt jede Zugabe mit Wasser nach - bei Cyclohexan und Aceton gewollt?
     d) pump1 schafft hoechstens 5,8 mL/min, 120 mL Wasser dauern also rund 21 min. In Ordnung?
 
-    Antwort: ____________________________________________________________________
+    Antwort: ______________aceton fällt erstmal raus. cyclohexan auf die 8. alles andere passt______________________________________________________
 
  9. N2-Spuelung (Schritt 12): das waere gas_spuelung mit gasrate 50 mL/min, minutes 15. Laeuft die Anolyt-Pumpe
     mit (rate 0 = aus)? Der Spuelweg geht ueber die GC-Leitung hinaus (Reaktor -> TO microGC), nach Schritt 10/11
     laufen also Aceton-Daempfe Richtung microGC. In Ordnung, oder Leitung zum GC vorher abnehmen?
 
-    Antwort: ____________________________________________________________________
+    Antwort: _____________________ja korrekt wir brauchen keine pumpe mehr und keine microgc_______________________________________________
 
 10. Eine Routine oder mehrere? Start erst nach "Finished" von elektrolyse_gc (GC-Abschlussmessung, Reaktor und
     pH-Sonde bleiben bis dahin drin)?
 
-    Antwort: ____________________________________________________________________
+    Antwort: __________________eine routine daraus machen__________________________________________________
 
 Vor dem Bauen der Routine zuerst zu klaeren: Punkt 8 und der Aceton-Weg zum GC in Punkt 9. Der Rest laesst sich als
 Parameter offen halten.
