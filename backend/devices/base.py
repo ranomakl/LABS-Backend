@@ -97,6 +97,10 @@ class BaseDeviceProtocol(LineReceiver):
             self.transport.loseConnection()
 
     def connectionLost(self, reason: failure.Failure = connectionDone):
+        if getattr(self, "replaced", False):
+            # 10.12.2026: geplantes Schliessen durch AbstractBaseDevice.recover_serial_port() - der Nachfolger
+            # ist schon offen, das ist kein Verbindungsverlust (sonst Error + Reconnect-Schleife).
+            return reason
         self.device.protocol = None
         # 12.10.2026: Bei SERIELLEN Geraeten ist das der einzige Hinweis auf einen Verbindungsabbruch
         # (USB-Adapter weg, Twisted meldet ConnectionDone/ConnectionLost); clientConnectionLost der
@@ -206,6 +210,10 @@ class AbstractBaseDevice(ICommander, ICommunicator, DeviceAndChannelBase):
     protocol_factory_class = BaseDeviceProtocolFactory
     callLater = reactor.callLater
     RECONNECT_INTERVAL = 2.0   # s zwischen zwei Wiederverbindungsversuchen nach connection_lost()
+    # 10.12.2026: Nach so vielen Timeouts IN FOLGE auf denselben Befehl wird ein serieller Port geschlossen und
+    # neu geoeffnet, bevor der naechste Versuch rausgeht (recover_serial_port, aufgerufen aus commandstate.Retry).
+    # Mit retries=3 (4 Sendeversuche) bleiben danach noch zwei Versuche auf dem frischen Port.
+    REOPEN_PORT_AFTER_TIMEOUTS = 2
     reply_to_state = {}
     event_patterns = []
     error_patterns = []
@@ -247,6 +255,7 @@ class AbstractBaseDevice(ICommander, ICommunicator, DeviceAndChannelBase):
         self.protocol = None
         self._reconnect_call = None      # IDelayedCall des naechsten Wiederverbindungsversuchs
         self._reconnect_attempts = 0
+        self.port_reopen_count = 0       # wie oft recover_serial_port() den Port neu geoeffnet hat (Log/Tests)
         self.cmd_queue: list[ABDeviceCommand] = []
         self.current_command: Optional[ABDeviceCommand] = None
 
@@ -308,10 +317,61 @@ class AbstractBaseDevice(ICommander, ICommunicator, DeviceAndChannelBase):
 
     def _serial(self) -> defer.Deferred:
         d_protocol = self._new_protocol_deferred().addCallback(self.connection_done)
+        self._open_serial_port()
+        return d_protocol
+
+    def _open_serial_port(self):
+        """Oeffnet den seriellen Port mit einem neuen Protokoll; connectionMade feuert sofort
+        protocol_factory.d_protocol. Rueckgabe: das neue Protokoll (device.protocol setzt connection_done
+        bzw. recover_serial_port)."""
         protocol = self.protocol_factory.buildProtocol(self.address)
         protocol.factory = self.protocol_factory
         SerialPort(protocol, self.address, reactor, **self.serial_parameters)   # ruft connectionMade sofort
-        return d_protocol
+        return protocol
+
+    def recover_serial_port(self, command) -> bool:
+        """Serieller Port taub: schliessen und sofort neu oeffnen, Geraetezustand und laufender Befehl bleiben.
+
+        10.12.2026 (posthandling full_test_1-post-45, Messstand II): Zwei USB-Stoerimpulse (Kernel:
+        "ftdi_sio ttyUSB3: usb_serial_generic_read_bulk_callback - urb stopped: -32", jeweils beim Stopp der
+        WT600) hatten beide Lese-URBs des Ports stillgelegt. Schreiben ging weiter, Antworten kamen nie mehr
+        an; Twisted meldete keinen Verbindungsverlust (Geraetedatei war ja da), connection_lost() griff nicht.
+        Der naechste Pumpbefehl lief in 4 Timeouts -> Error -> Experiment Failed. Ein Backend-Neustart heilte
+        es sofort, weil open() die URBs neu einhaengt. Genau das macht diese Methode, ohne Neustart.
+
+        Aufruf aus commandstate.Retry.enter, wenn derselbe Befehl REOPEN_PORT_AFTER_TIMEOUTS mal in Folge per
+        Timeout gescheitert ist. Bewusst OHNE initial_commands (die wuerden mitten im Experiment Pumpe
+        stoppen / Ausgang abschalten) und ohne Zustandswechsel: der wiederholte Befehl geht einfach ueber den
+        frischen Port raus. Antwortet das Geraet weiterhin nicht, laeuft der alte Weg weiter (Fail -> Error).
+        Rueckgabe True, wenn der Port neu geoeffnet wurde; False bei TCP, ohne Verbindung oder bei Fehler."""
+        if self.connection_method != self._serial or self.protocol is None:
+            return False
+        old_protocol = self.protocol
+        transport = getattr(old_protocol, "transport", None)
+        if transport is None:
+            return False
+        self.log.warn("{n} timeouts in a row for {cmd}: closing and reopening serial port {address} "
+                      "(read path of the USB adapter may be dead, see kernel log 'urb stopped')",
+                      n=command.fail_count, cmd=command, address=self.full_address)
+        old_protocol.replaced = True            # connectionLost des alten Protokolls ist kein Verbindungsverlust
+        try:
+            # SerialPort.connectionLost schliesst die Geraetedatei SOFORT (synchron) - erst dann darf der neue
+            # Port geoeffnet werden, sonst bleibt der tty beim Kernel offen und open() haengt keine URBs neu ein.
+            transport.connectionLost(failure.Failure(error.ConnectionDone()))
+        except Exception as err:  # noqa: BLE001 - ein halb toter Port darf das Neuoeffnen nicht verhindern
+            self.log.error("closing old serial port failed: {err} - trying to reopen anyway", err=err)
+        try:
+            self._new_protocol_deferred()       # frischer d_protocol, OHNE connection_done/initial_commands
+            self.protocol = self._open_serial_port()
+        except Exception as err:  # noqa: BLE001 - z.B. SerialException: Geraetedatei weg
+            self.log.error("reopening serial port {address} failed: {err}", address=self.full_address, err=err)
+            self.protocol = None
+            self.connection_lost(failure.Failure(err))   # echter Verlust: Error + Reconnect-Schleife wie bisher
+            return False
+        self.port_reopen_count += 1
+        self.log.warn("serial port {address} reopened (no. {n}), resending {cmd}",
+                      address=self.full_address, n=self.port_reopen_count, cmd=command)
+        return True
 
     def _tcp(self) -> defer.Deferred:
         d_protocol = self._new_protocol_deferred().addCallback(self.connection_done)

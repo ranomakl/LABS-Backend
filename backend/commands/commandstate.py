@@ -74,7 +74,27 @@ class Retry(CommandState):
         return super().__new__(cls)
 
     def enter(self):
-        self._command.execute()
+        command = self._command
+        # 10.12.2026: Nach REOPEN_PORT_AFTER_TIMEOUTS Timeouts in Folge den seriellen Port neu oeffnen, bevor
+        # der naechste Versuch rausgeht (tauber USB-Port, s. AbstractBaseDevice.recover_serial_port). Nur bei
+        # Timeouts - auf eine Fehlerantwort des Geraets hat der Port nichts zu tun. Geraete ohne diese Methode
+        # (Tests, Fakes) und TCP-Geraete (recover_serial_port -> False) laufen wie bisher.
+        recover = getattr(command.device, "recover_serial_port", None)
+        threshold = getattr(command.device, "REOPEN_PORT_AFTER_TIMEOUTS", None)
+        if (recover is not None and threshold is not None and command.fail_count == threshold
+                and isinstance(command.temp_result, CommandTimeoutError)):
+            recover(command)
+        if getattr(command.device, "protocol", False) is None:
+            # Keine Verbindung (mehr): Neuoeffnen gescheitert oder Adapter weg, waehrend der Befehl lief.
+            # Vorher: execute() -> AttributeError auf protocol None, der Befehl blieb fuer immer "Retry".
+            # Jetzt scheitert er (bzw. seine Serie) sauber; Error-Zustand und Reconnect laufen bereits.
+            series = getattr(command, "parent_command_series", None)
+            if series is not None and series.current_command is command:
+                series.fail()
+            else:
+                command.state = Fail
+            return
+        command.execute()
 
 
 class Fail(CommandState):
