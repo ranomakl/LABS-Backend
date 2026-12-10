@@ -1,0 +1,145 @@
+IT-Anmeldung Raspberry Pi Messstand II - Ticket-Vorlage und Serverdokumentation (Stand 10.12.2026)
+====================================================================================================
+
+Gegenstueck zu docs/mail_it_feste_ip_pi_04-11-2026.txt (Messstand I). Teil A ist der Text fuer das
+IT-Ticket, Luecken in eckigen Klammern ausfuellen. Teil B ist die Serverdokumentation des Pi, wie sie
+die IT fuer die Geraeteaufnahme ueblicherweise braucht. Alle Werte am 10.12.2026 direkt am Pi ausgelesen.
+
+Werte selbst nachpruefen:
+  IP/MAC WLAN:      ip -br addr show wlan0 ; ip -br link show wlan0
+  Patchstand:       grep Start-Date /var/log/apt/history.log | tail -1 ; apt list --upgradable | wc -l
+  Offene Ports:     ss -tulpn | grep LISTEN
+
+
+----------------------------------------------------------------------------------------------------
+A) Ticket-Text
+----------------------------------------------------------------------------------------------------
+
+Betreff: Anmeldung Raspberry Pi (Laborsteuerung LABS, Messstand II) im WLAN ufz-m2m, feste IP
+
+Hallo [IT-Team],
+
+in unserem Labor [Raum, Gebaeude, Department] betreiben wir einen zweiten Raspberry Pi, der eine
+Elektrolyse-Messanlage steuert (Projekt LABS, Messstand II). Auf dem Pi laeuft eine Weboberflaeche
+(Port 5000), ueber die das Labor Versuche startet und den Verlauf verfolgt, auch von ausserhalb per
+UFZ-VPN. Der erste Pi (Messstand I, Raspberry-PI-MP-002) wurde bereits angefragt bzw. angemeldet.
+
+Der Pi ist im WLAN "ufz-m2m" angemeldet und bekommt aktuell per DHCP die Adresse 141.65.157.28.
+Da sich diese Adresse aendern kann, bitten wir um:
+
+1. Aufnahme des Geraets in das Geraeteverzeichnis (Angaben unten).
+2. DHCP-Reservierung, so dass der Pi immer dieselbe Adresse erhaelt (gerne die jetzige 141.65.157.28).
+3. Falls machbar: ein DNS-Name fuer diese Adresse, z. B. labs-messstand2.ufz.de.
+
+Angaben zum Geraet:
+- Geraetetyp:        Raspberry Pi 5 Model B Rev 1.1, 8 GB RAM
+- Seriennummer:      4186960eb66b198b
+- Hostname:          Raspberry-PI-MP-001
+- MAC-Adresse WLAN:  88:a2:9e:cb:22:dc   (nur diese ins UFZ-Netz)
+- MAC-Adresse LAN:   88:a2:9e:cb:22:db   (nur fuer Laborgeraete, nicht im UFZ-Netz)
+- Netz:              WLAN "ufz-m2m", aktuell 141.65.157.28/20, Gateway 141.65.144.1
+- Betriebssystem:    Raspberry Pi OS (Debian 13 "trixie", 64 bit), Kernel 6.12
+- Zweck:             Steuerrechner Laboranlage (Pumpen, Ventile, Netzteil, Gasanalytik), Weboberflaeche
+- Dienste nach aussen: SSH (22), Weboberflaeche (5000), Backend-API (11123), nur bei laufendem LABS
+- Standort:          [Raum, Gebaeude]
+- Verantwortlich:    [Name, Telefon/E-Mail]
+- Betreuung:         [Arbeitsgruppe]
+
+Patch-Stand: Sicherheitsupdates werden am 10.12.2026 eingespielt (Debian-Paketquellen inkl.
+trixie-security), danach regelmaessig. Eine Serverdokumentation liegt vor und kann nachgereicht werden.
+
+Vielen Dank und viele Gruesse
+[Name]
+[Department / Arbeitsgruppe]
+
+
+----------------------------------------------------------------------------------------------------
+B) Serverdokumentation Raspberry-PI-MP-001 (Messstand II)
+----------------------------------------------------------------------------------------------------
+
+1. Hardware
+   Modell:           Raspberry Pi 5 Model B Rev 1.1
+   Seriennummer:     4186960eb66b198b
+   RAM:              8 GB
+   Speicher:         microSD 471 GB (Root 470,5 GB, davon 12 GB belegt), Boot 512 MB, zram-Swap 2 GB
+   Bootloader-EEPROM: 21.01.2026, laut rpi-eeprom-update aktuell
+   Peripherie USB:   Tastatur, Maus, 4x USB-Hub (Huasheng), 4x FTDI FT232 (RS485/RS232-Adapter:
+                     Pumpen, Bronkhorst), 1x CH340 (Netzteil DPM86)
+   GPIO:             Relaisplatine (Gashandler, Low-Flow-Pumpe, Abfallventil), siehe
+                     docs/gashandling_19-11-2026.txt
+
+2. Betriebssystem
+   OS:               Raspberry Pi OS 64 bit, Basis Debian GNU/Linux 13 (trixie)
+   Kernel:           6.12.75+rpt-rpi-2712 (Stand 10.12.2026, vor dem Patch)
+   Desktop:          labwc/Wayland (rpd-labwc), Autologin Benutzer pohlma (lightdm)
+   Zeitzone/NTP:     Europe/Berlin, systemd-timesyncd aktiv, Uhr synchron
+   Python:           3.13.5 (System), LABS-Backend in eigener venv
+   Paketquellen:     deb.debian.org trixie + trixie-updates, deb.debian.org trixie-security,
+                     archive.raspberrypi.com trixie
+
+3. Patch-Stand
+   Erstinstallation:            Mai 2026 (letzte apt-Aktion 21.05.2026: screen, minicom)
+   Letztes System-Upgrade:      keines seit der Erstinstallation (Stand 10.12.2026 vormittags)
+   Ausstehend am 10.12.2026:    468 Pakete, davon 120 aus trixie-security (u. a. apt, bash,
+                                ca-certificates, chromium, util-linux, cifs-utils)
+   Patch am 10.12.2026:         apt update && apt full-upgrade, anschliessend Neustart
+                                (Ergebnis siehe Abschnitt 8)
+   Automatische Updates:        unattended-upgrades NICHT installiert; apt-daily-upgrade.timer ist
+                                aktiv, laedt aber ohne unattended-upgrades nur Paketlisten/Downloads.
+                                Empfehlung: unattended-upgrades fuer trixie-security einrichten
+                                oder monatlich von Hand patchen (Neustart nur ausserhalb von Versuchen,
+                                LABS vorher beenden).
+
+4. Netzwerk
+   wlan0:            141.65.157.28/20 per DHCP, Gateway 141.65.144.1, SSID ufz-m2m,
+                     MAC 88:a2:9e:cb:22:dc  -> einzige Schnittstelle ins UFZ-Netz
+   eth0:             10.42.0.1/24, NetworkManager-Modus "shared" (eigener DHCP/DNS fuer angeschlossene
+                     Laborgeraete, z. B. microGC 10.42.0.217). MAC 88:a2:9e:cb:22:db. Kein Routing
+                     ins UFZ-Netz ausser NAT fuer die Geraete.
+   Hostname:         Raspberry-PI-MP-001 (Messstand I: Raspberry-PI-MP-002)
+   IPv6:             nur Link-Local
+   DNS/mDNS:         avahi-daemon aktiv (Raspberry-PI-MP-001.local im lokalen Netz)
+
+5. Dienste und offene Ports (Stand 10.12.2026, LABS nicht gestartet)
+   22/tcp    sshd              dauerhaft, alle Schnittstellen
+   111/tcp   rpcbind           dauerhaft, alle Schnittstellen (NFS-Hilfsdienst, wird nicht gebraucht,
+                               Kandidat zum Abschalten: systemctl disable --now rpcbind nfs-blkmap)
+   53/tcp    dnsmasq           nur 10.42.0.1 (eth0, shared-Netz fuer Laborgeraete)
+   Bei laufendem LABS zusaetzlich:
+   5000/tcp  Frontend (Flask)  Weboberflaeche mit Login, alle Schnittstellen
+   11123/tcp Backend (Twisted) HTTP-API OHNE Login, alle Schnittstellen (siehe Abschnitt 7)
+   Nicht vorhanden: PHP, Apache, nginx, Docker, Datenbankserver (Frontend nutzt SQLite-Datei).
+   Installiert, aber aus: wayvnc (VNC), rpi-connect (Raspberry Pi Connect, Cloud-Dienst). Kein xrdp.
+
+6. Benutzer und Zugang
+   Lokale Konten:    pohlma (uid 1000, Gruppen sudo, dialout, gpio, i2c, spi, adm u. a.), root (kein
+                     eigenes Login), sonst nur Systemkonten
+   Anmeldung:        lokal per Tastatur/Monitor (Autologin Desktop), SSH mit Passwort (Standard-
+                     Konfiguration, kein Key-Zwang eingestellt)
+   sudo:             Benutzer pohlma mit Passwort
+   Firewall:         keine (nftables vorhanden, aber inaktiv; ufw nicht installiert)
+   GitHub:           gh-Login als Repo-Besitzer fuer Push der drei LABS-Repos
+
+7. Anwendung (LABS)
+   Pfad:             /home/pohlma/LABS/ mit LABS-Backend, LABS-User-Interface, LABS-DeviceDummys
+                     (GitHub ranomakl, Pi zieht per git pull)
+   Konfiguration:    config.messstand2.yml ueber station.conf (nicht im Repo)
+   Start/Stopp:      Desktop-Symbole "LABS starten"/"LABS beenden" bzw. tools/labs_start.sh,
+                     kein Autostart, kein systemd-Dienst
+   Backend:          Python 3.13 / Twisted 22.10, pyserial, gpiozero+lgpio; Port 11123
+   Frontend:         Python Flask, SQLite; Port 5000, Login vorhanden
+   Logs:             LABS-Backend/logs/
+   Offener Punkt:    Port 11123 ist ohne Anmeldung aus dem Netz erreichbar (inkl. /api/shutdown),
+                     bereits in docs/fernzugriff_messstand1_19-11-2026.md festgehalten. Fuer die IT
+                     relevant, falls nach exponierten Diensten gefragt wird. Abhilfe: Backend nur auf
+                     127.0.0.1 binden oder per nftables nur das Frontend durchlassen.
+
+8. Patch-Protokoll
+   10.12.2026   Bestandsaufnahme (dieser Stand). Patch angestossen, Ergebnis wird hier nachgetragen.
+
+9. Verweise
+   docs/mail_it_feste_ip_pi_04-11-2026.txt     Anfrage feste IP fuer Messstand I (Vorlage)
+   docs/fernzugriff_messstand1_19-11-2026.md   Fernzugriff, Zugriffsschutz, Port 11123
+   docs/pi_einrichtung_checkliste.md           Einrichtung eines Pi fuer LABS
+   docs/neuer_pi_tipps_02-11-2026.txt          Ergaenzungen zur Einrichtung
+   docs/messstand2_stand_02-11-2026.md         Aufbau Messstand II
