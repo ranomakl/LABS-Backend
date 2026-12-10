@@ -436,7 +436,7 @@ experiments:
       - [pump1, dosing_flow_ml_min, float, mL/min]
     commands:
       - [liquiline, start_measuring, [], { interval: 2.0 }]
-      - [pump1, prepare_solution, [], { order: "carbonsaeure,leitsalz,wasser", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_carbonsaeure: "{vol_carbonsaeure}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", pause_s: "{pause_zugabe}", title: "Ansatz neu" }]
+      - [pump1, prepare_solution, [], { order: "carbonsaeure,leitsalz,wasser", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_carbonsaeure: "{vol_carbonsaeure}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", pause_s: "{pause_zugabe}", title: "Ansatz neu", min_fill_fraction: 0.5 }]
 
   # ---- Schlaeuche fuellen vor dem ersten Ansatz (10.11.2026) -------------------------------------------------
   # Auslauf in ein Becherglas! Erst 'vol_wasser' mL Wasser (Wasserweg + Schlauch zum Reaktor luftfrei), dann je
@@ -506,7 +506,7 @@ experiments:
       - [pump1, dosing_flow_ml_min, float, mL/min]
     commands:
       - [liquiline, start_measuring, [], { interval: 2.0 }]
-      - [pump1, regulate_ph, [], { target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", start_volume: "{startvolumen}" }]
+      - [pump1, regulate_ph, [], { target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", start_volume: "{startvolumen}", min_fill_fraction: 0.5 }]
 
   # Erst die Geraetetests (test_...), dann die Versuchsschritte. Geaenderte Routinen bekommen einen
   # neuen Namen (das Frontend aktualisiert eine einmal geladene Routine nicht).

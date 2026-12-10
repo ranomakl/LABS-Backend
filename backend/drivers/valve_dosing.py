@@ -353,6 +353,23 @@ def plan_recipe(additions, settings: DosingSettings, target_volume_ml=None, paus
     return steps
 
 
+def min_fill_addition(min_fill_fraction, target_volume_ml, present_ml):
+    """Mindestfuellstand vor der pH-Regelung (Vorgabe 01.12.2026): vor der ersten pH-Messung muessen mindestens
+    min_fill_fraction (z.B. 0.5) des Zielvolumens im Reaktor sein, sonst wird mit Wasser nachgefuellt.
+    present_ml = tatsaechlicher Fuellstand (Startvolumen + feste Zugaben + Spuelwasser).
+    Rueckgabe: Rezepteintrag (label, None = Wasser-Port, mL) oder None, wenn nichts fehlt. Ohne Zielvolumen (0)
+    oder mit Anteil 0 gibt es keine Pruefung."""
+    fraction = _number_or_zero(min_fill_fraction)
+    if not 0 <= fraction <= 1:
+        raise ValueError(f"min_fill_fraction {fraction} muss zwischen 0 und 1 liegen")
+    target_volume_ml = _number_or_zero(target_volume_ml)
+    missing = fraction * target_volume_ml - present_ml
+    if missing <= 1e-9:
+        return None
+    return (f"Mindestfuellstand {fraction * 100:g} % von {target_volume_ml:g} mL: {missing:.2f} mL Wasser", None,
+            missing)
+
+
 class PhRegelung:
     """pH-Regelung nach der fachlichen Vorgabe (11.11.2026).
 
@@ -582,26 +599,39 @@ class ValveDosingMixIn:
                                                     pause_s, start_volume, positions=positions))
 
     def regulate_ph(self, target_ph, tolerance=0.2, vol_gross=0.2, vol_klein=0.05, wait_s=30, target_volume=0,
-                    start_volume=0, title="pH-Regelung", **kwargs):
+                    start_volume=0, title="pH-Regelung", min_fill_fraction=0, **kwargs):
         """Routine ph_regelung: pH in vier Schritten auf target_ph +- tolerance regeln (PhRegelung, Flaschen aus
         dosing: ph_ports; im vierten Schritt wird die Dose bei jedem Seitenwechsel halbiert), danach mit Wasser auf
         target_volume auffuellen (0 = nicht) - in zehn Portionen mit pH-Messung und Nachregeln dazwischen. Die Pumpe
-        ist bis zum Ende Busy. Das Messgeraet muss waehrenddessen messen (Routine: [liquiline, start_measuring, ...])."""
+        ist bis zum Ende Busy. Das Messgeraet muss waehrenddessen messen (Routine: [liquiline, start_measuring, ...]).
+        min_fill_fraction (01.12.2026): liegt start_volume unter diesem Anteil von target_volume, wird vor der
+        ersten Messung mit Wasser bis dorthin nachgefuellt, dann wait_s gewartet (siehe min_fill_addition)."""
         def plan(settings, positions):
             self._dosing_check_ph(settings)
             step = Step("ph", label="pH messen")
             step.loop = PhRegelung(target_ph, tolerance, vol_gross, vol_klein, wait_s, target_volume, start_volume,
                                    settings, positions)
-            return [step]
+            steps = []
+            top_up = min_fill_addition(min_fill_fraction, step.loop.target_volume_ml, step.loop.start_volume_ml)
+            if top_up:
+                steps = plan_recipe([top_up], settings, target_volume_ml=0, start_volume_ml=start_volume,
+                                    positions=positions)
+                if step.loop.wait_s:
+                    steps.append(Step("pause", seconds=step.loop.wait_s, label="Warten vor der pH-Messung"))
+            return steps + [step]
         return self._dosing_request(str(title), plan)
 
     def add_recipe_ph(self, additions, target_ph, tolerance=0.2, vol_gross=0.2, vol_klein=0.05, wait_s=30,
-                      target_volume=0, pause_s=0.0, start_volume=0.0, vol_naoh=0.0, title="Ansatz", **kwargs):
+                      target_volume=0, pause_s=0.0, start_volume=0.0, vol_naoh=0.0, title="Ansatz",
+                      min_fill_fraction=0, **kwargs):
         """Routine ansatz: erst die festen Zugaben aus `additions` (wie add_recipe, ohne Auffuellen), dann
         vol_naoh mL NaOH aus dem Port der starken Base (dosing: ph_ports base_stark; aequimolare Menge, von Hand
         gerechnet; 0 = keine), dann wait_s warten, dann die pH-Regelung wie regulate_ph, zum Schluss mit Wasser
         auf target_volume auffuellen. Vor dem Start: passen die festen Zugaben samt Spuelwasser nicht ins
-        Zielvolumen -> Failed ohne Bewegung."""
+        Zielvolumen -> Failed ohne Bewegung.
+        min_fill_fraction (01.12.2026): sind nach den festen Zugaben (samt Spuelwasser und Startvolumen) weniger
+        als dieser Anteil von target_volume im Reaktor, kommt nach dem NaOH Wasser bis dorthin dazu (siehe
+        min_fill_addition), erst dann wait_s und die pH-Regelung."""
         def plan(settings, positions):
             self._dosing_check_ph(settings)
             loop = PhRegelung(target_ph, tolerance, vol_gross, vol_klein, wait_s, target_volume, start_volume,
@@ -622,6 +652,11 @@ class ValveDosingMixIn:
                 raise ValueError(f"Rezept ergibt {fixed:.3f} mL (Zugaben + Spuelwasser + Startvolumen), mehr als das "
                                  f"Zielvolumen {loop.target_volume_ml:.3f} mL - Zielvolumen erhoehen oder Zugaben "
                                  f"verkleinern")
+            top_up = min_fill_addition(min_fill_fraction, loop.target_volume_ml, fixed)
+            if top_up:
+                parsed.append(top_up)
+                steps = plan_recipe(parsed, settings, target_volume_ml=0, pause_s=pause_s,
+                                    start_volume_ml=start_volume, positions=positions)
             if steps and loop.wait_s:
                 steps.append(Step("pause", seconds=loop.wait_s, label="Warten vor der pH-Messung"))
             step = Step("ph", label="pH messen")
@@ -636,7 +671,7 @@ class ValveDosingMixIn:
 
     def prepare_solution(self, vol_leitsalz=0.0, vol_wasser=0.0, vol_carbonsaeure=0.0, vol_naoh=0.0, target_ph=7.0,
                          tolerance=0.2, vol_gross=0.2, vol_klein=0.05, wait_s=30, target_volume=0, pause_s=0.0,
-                         start_volume=0.0, title="Ansatz", order=ANSATZ_ORDER, **kwargs):
+                         start_volume=0.0, title="Ansatz", order=ANSATZ_ORDER, min_fill_fraction=0, **kwargs):
         """Routine ansatz mit festen Ports (11.11.2026): Leitsalz (dosing: ansatz_ports leitsalz) -> Wasser ->
         Carbonsaeure (ansatz_ports carbonsaeure) -> NaOH (ph_ports base_stark, aequimolar, von Hand gerechnet) ->
         wait_s -> pH-Regelung wie regulate_ph -> Auffuellen auf target_volume. Volumen 0 = Zugabe entfaellt.
@@ -669,7 +704,7 @@ class ValveDosingMixIn:
                 parsed.append((label, port, volume_ml))
             return parsed
         return self.add_recipe_ph(additions, target_ph, tolerance, vol_gross, vol_klein, wait_s, target_volume, pause_s,
-                                  start_volume, vol_naoh, title)
+                                  start_volume, vol_naoh, title, min_fill_fraction=min_fill_fraction)
 
     def _dosing_check_ph(self, settings):
         if settings.ph_device is None:

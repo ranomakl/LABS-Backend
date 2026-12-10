@@ -456,6 +456,9 @@ experiments:
   # Wie ansatz, nur: Carbonsaeure (Port 6) -> Leitsalz Na2SO4 (Port 7) -> Wasser -> NaOH (Port 4), dann wie oben
   # warten, pH-Regelung, Auffuellen. Die Reihenfolge steht im Feld order (Namen leitsalz, wasser, carbonsaeure,
   # je genau einmal); ansatz selbst bleibt bei Leitsalz -> Wasser -> Carbonsaeure.
+  # Mindestfuellstand (Vorgabe 01.12.2026, min_fill_fraction: 0.5, fest - nicht im Frontend): sind nach den festen
+  # Zugaben samt Spuelwasser weniger als 50 % von zielvolumen im Reaktor, kommt nach dem NaOH Wasser bis genau
+  # 50 % dazu, erst dann warten und pH regeln. zielvolumen 0 = keine Pruefung. Nur ansatz_neu und ph_regelung.
   ansatz_neu:
     conditions:
     stopconditions:
@@ -484,7 +487,7 @@ experiments:
       - [pump1, dosing_flow_ml_min, float, mL/min]
     commands:
       - [liquiline, start_measuring, [], { interval: 2.0 }]
-      - [pump1, prepare_solution, [], { order: "carbonsaeure,leitsalz,wasser", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_carbonsaeure: "{vol_carbonsaeure}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", pause_s: "{pause_zugabe}", title: "Ansatz neu" }]
+      - [pump1, prepare_solution, [], { order: "carbonsaeure,leitsalz,wasser", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_carbonsaeure: "{vol_carbonsaeure}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", pause_s: "{pause_zugabe}", title: "Ansatz neu", min_fill_fraction: 0.5 }]
 
   # ---- Schlaeuche fuellen vor dem ersten Ansatz (10.11.2026) -------------------------------------------------
   # Auslauf in ein Becherglas! Erst 'vol_wasser' mL Wasser (Wasserweg + Schlauch zum Reaktor luftfrei), dann je
@@ -530,6 +533,9 @@ experiments:
   # pH beim Lauf vom 25.11. von 9,8 auf 7,7). startvolumen = was schon im Gefaess ist.
   # Abbruch (Failed) mit Meldung: Zielvolumen voll (einzige fachliche Grenze, 11.11.), kein/veralteter pH-Wert,
   # Status nicht Good, mehr als 40 Dosen. Vorher Schlaeuche fuellen: Routine vorfuellen (Ports 2, 3, 4, 5).
+  # Mindestfuellstand (Vorgabe 01.12.2026, min_fill_fraction: 0.5): liegt startvolumen unter 50 % von zielvolumen,
+  # wird vor der ersten Messung Wasser bis 50 % nachgefuellt. ACHTUNG: startvolumen muss stimmen - steht dort 0,
+  # obwohl das Gefaess gefuellt ist, kommt das halbe Zielvolumen Wasser dazu.
   ph_regelung:
     conditions:
     stopconditions:
@@ -554,7 +560,7 @@ experiments:
       - [pump1, dosing_flow_ml_min, float, mL/min]
     commands:
       - [liquiline, start_measuring, [], { interval: 2.0 }]
-      - [pump1, regulate_ph, [], { target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", start_volume: "{startvolumen}" }]
+      - [pump1, regulate_ph, [], { target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", start_volume: "{startvolumen}", min_fill_fraction: 0.5 }]
 
   # Erst die Geraetetests (test_...), dann die Versuchsschritte. Geaenderte Routinen bekommen einen
   # neuen Namen (das Frontend aktualisiert eine einmal geladene Routine nicht).

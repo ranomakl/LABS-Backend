@@ -1011,6 +1011,53 @@ class AnsatzFestePortsTests(unittest.TestCase):
         self.assertAlmostEqual(meter.ph, 8.8)
         self.assertAlmostEqual(pump.last("delivered_ml"), 10.0)
 
+    def test_mindestfuellstand_nach_den_festen_zugaben(self):
+        # Vorgabe 01.12.2026: vor der pH-Regelung mindestens 50 % des Zielvolumens im Reaktor, sonst Wasser nachfuellen
+        pump, meter = make_ph_pump(5.0)
+        pump.prepare_solution(vol_leitsalz=0.1, vol_wasser=0.2, vol_carbonsaeure=0.05, vol_naoh=0.2, target_ph=9.0,
+                              tolerance=0.2, wait_s=20, target_volume=10, order="carbonsaeure,leitsalz,wasser",
+                              min_fill_fraction=0.5)
+        pump.run_all(3000)
+        self.assertEqual(pump.last(vd.DOSING_OBSERVABLE), "finished", pump.last("dosing_step"))
+        labels = [u["dosing_addition"] for u in pump.updates if "dosing_addition" in u]
+        self.assertEqual(labels[1:5], ["Carbonsaeure", "Leitsalz", "Wasser", "NaOH"])
+        self.assertTrue(labels[5].startswith("Mindestfuellstand 50 % von 10 mL: "), labels[5])
+        # beim ersten "pH messen" sind genau 5 mL im Reaktor
+        first_ph = next(i for i, u in enumerate(pump.updates) if u.get("dosing_step") == "pH messen")
+        before = [u["delivered_ml"] for u in pump.updates[:first_ph] if "delivered_ml" in u]
+        self.assertAlmostEqual(before[-1], 5.0)
+        self.assertAlmostEqual(pump.last("delivered_ml"), 10.0)
+
+    def test_mindestfuellstand_schon_erreicht(self):
+        pump, meter = make_ph_pump(5.0)
+        pump.prepare_solution(vol_leitsalz=0.1, vol_wasser=6.0, vol_carbonsaeure=0.05, vol_naoh=0.2, target_ph=9.0,
+                              tolerance=0.2, wait_s=20, target_volume=10, order="carbonsaeure,leitsalz,wasser",
+                              min_fill_fraction=0.5)
+        pump.run_all(3000)
+        self.assertEqual(pump.last(vd.DOSING_OBSERVABLE), "finished", pump.last("dosing_step"))
+        labels = [u["dosing_addition"] for u in pump.updates if "dosing_addition" in u]
+        self.assertFalse(any(str(l).startswith("Mindestfuellstand") for l in labels), labels)
+        self.assertAlmostEqual(pump.last("delivered_ml"), 10.0)
+
+    def test_mindestfuellstand_ph_regelung(self):
+        # ph_regelung: Startvolumen 2 von 20 mL -> 8 mL Wasser vor der ersten Messung; pH 9 liegt im Fenster
+        pump, meter = make_ph_pump(9.0)
+        pump.regulate_ph(target_ph=9.0, tolerance=0.2, wait_s=0, target_volume=20, start_volume=2,
+                         min_fill_fraction=0.5)
+        pump.run_all(6000)
+        self.assertEqual(pump.last(vd.DOSING_OBSERVABLE), "finished", pump.last("dosing_step"))
+        first_ph = next(i for i, u in enumerate(pump.updates) if u.get("dosing_step") == "pH messen")
+        before = [u["delivered_ml"] for u in pump.updates[:first_ph] if "delivered_ml" in u]
+        self.assertAlmostEqual(before[-1], 8.0)
+        self.assertAlmostEqual(pump.last("delivered_ml"), 18.0)
+
+    def test_mindestfuellstand_rechnung(self):
+        self.assertIsNone(vd.min_fill_addition(0.5, 100, 50))
+        self.assertIsNone(vd.min_fill_addition(0.5, 0, 0))        # ohne Zielvolumen keine Pruefung
+        self.assertIsNone(vd.min_fill_addition(0, 100, 0))        # Anteil 0 = aus
+        self.assertAlmostEqual(vd.min_fill_addition(0.5, 100, 12.5)[2], 37.5)
+        self.assertRaises(ValueError, vd.min_fill_addition, 1.5, 100, 0)
+
     def test_reihenfolge_unvollstaendig_failed_ohne_bewegung(self):
         pump, meter = make_ph_pump(5.0)
         pump.prepare_solution(vol_leitsalz=0.1, target_ph=9.0, order="carbonsaeure,leitsalz")
