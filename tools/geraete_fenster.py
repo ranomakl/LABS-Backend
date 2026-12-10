@@ -23,8 +23,8 @@ BESCHREIBUNG = {
     "psu2": "Netzteil Zelle 2 (Joy-IT, grauer Kasten, Hub 2.1)",
     "psu3": "Netzteil Zelle 3 (Joy-IT, grauer Kasten, Hub 2.2.1)",
     "mfc1": "Massenflussregler Zelle 1 (Bronkhorst 50 ml/min)",
-    "mfc2": "Massenflussregler Zelle 2 (Bronkhorst 50 ml/min)",
-    "mfc3": "Massenflussregler Zelle 3 (Bronkhorst 20 ml/min)",
+    "mfc2": "Massenflussregler 2 (Bronkhorst, Messbereich s. Config)",   # 07.12.2026: Geraete 2 und 3 getauscht
+    "mfc3": "Massenflussregler 3 (Bronkhorst, Messbereich s. Config)",
     "dosing_pump": "Schlauchpumpe Katholyt/alle Zellen (Longer WT600-2J, Adapter BG02Q0XU)",
     "anolyte_pump": "Schlauchpumpe Anolyt (zweite Longer WT600-2J, Adapter BG01W2OJ)",
     "liquiline": "pH-Messung (Endress+Hauser Liquiline)",

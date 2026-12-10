@@ -140,21 +140,22 @@ devices:
     current_limit: 5.0
   mfc2:
     driver: bronkhorst_mfc
-    enabled: false             # 07.12.2026: dieser Eintrag zeigt jetzt auf Bronkhorst "3" (an Messstand II, dort mfc2);
-                               # Bronkhorst "2" ist zurueck und laeuft hier als mfc3. Vorher (25.11.2026): Bronkhorst "2" an Messstand II (Pi 2, config.messstand2.yml
-                               # als mfc2). Hier bleibt der Eintrag fuer den Fall, dass er zurueckkommt; bis dahin werden die
-                               # Routinen, die mfc2 brauchen (test_mfc2_*, stop_mfc2, *_3x, test_gasweg_z2, test_gc_ventile_3x),
-                               # beim Start uebersprungen - die Drei-Zellen-Routinen sind ohnehin erstmal nicht dran.
-    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B8RX-if00-port0   # M18216421B, 20 mln/min N2 = Etikett "3" - seit 07.12.2026 an Messstand II (dort mfc2)
+    enabled: false             # 07.12.2026: Bronkhorst "2" ist zurueck an Messstand I und laeuft hier als mfc3 (s. unten).
+                               # Dieser Eintrag steht fuer Bronkhorst "3" an Messstand II (dort mfc2) am Adapter BG01B1W6, der
+                               # seit 25.11.2026 am Pi 2 haengt und dort bleibt. Deaktiviert; die Routinen, die mfc2 brauchen
+                               # (test_mfc2_*, stop_mfc2, *_3x, test_gasweg_z2, test_gc_ventile_3x), werden beim Start
+                               # uebersprungen - die Drei-Zellen-Routinen sind ohnehin erstmal nicht dran.
+    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B1W6-if00-port0   # Adapter am Pi 2; daran jetzt M18216421B, 20 mln/min N2 = Etikett "3"
     node: "03"
     max_flow_ml_min: 20.0
     serial_parameters:
       baudrate: 38400
   mfc3:
     driver: bronkhorst_mfc
-    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B1W6-if00-port0   # 07.12.2026 GETAUSCHT: M18212352C, 50 mln/min N2 = Etikett "2" (zurueck von Messstand II).
-                               # Der NAME mfc3 bleibt (Anolytgas in kolbe_elektrolyse_2k, Excel-Vorlage Spalte B). Bis 07.12.:
-                               # Bronkhorst "3", Adapter BG01B8RX, 20 mln/min. ANNAHME: Adapter BG01B1W6 zieht mit dem Geraet um.
+    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B8RX-if00-port0   # 07.12.2026 GETAUSCHT: an diesem Adapter haengt jetzt M18212352C, 50 mln/min N2
+                               # = Etikett "2" (zurueck von Messstand II). Bis 07.12.: M18216421B = Etikett "3", 20 mln/min.
+                               # Der ADAPTER BLEIBT am Pi (10.12.2026), geaendert ist nur der Messbereich. Der NAME mfc3
+                               # bleibt (Anolytgas in kolbe_elektrolyse_2k, Excel-Vorlage Spalte B).
     node: "03"
     max_flow_ml_min: 50.0
     serial_parameters:

@@ -174,10 +174,11 @@ Vor dem ersten Lauf am Geraet:
 Nachtrag 07.12.2026 (nach dem ersten Commit 5b56fd8), zwei Aenderungen:
 - Cyclohexan haengt an Ventil-Port 16, nicht 8 (Antwort zu Frage 8 damit ueberholt). In posthandling geaendert.
   Die Probelaeufe oben liefen noch mit dem Stand Port 8 (am Dummy Port 6).
-- Bronkhorst getauscht: Bronkhorst "3" (M18216421B, 20 mln/min, Adapter BG01B8RX) ist jetzt an Messstand II und
-  heisst dort weiter mfc2; Bronkhorst "2" (M18212352C, 50 mln/min, Adapter BG01B1W6) ist an Messstand I und heisst
-  dort mfc3 (Anolytgas). Die Namen in den Routinen bleiben. Angenommen ist, dass die FTDI-Adapter mit den Geraeten
-  umziehen (wie am 25.11.) - an beiden Pis lesend pruefen (tools/lese_mfc.py).
+- Bronkhorst getauscht: Bronkhorst "3" (M18216421B, 20 mln/min) ist jetzt an Messstand II und heisst dort weiter
+  mfc2; Bronkhorst "2" (M18212352C, 50 mln/min) ist an Messstand I und heisst dort mfc3 (Anolytgas). Die Namen in
+  den Routinen bleiben. Die FTDI-Adapter bleiben an ihrem Pi (Angabe 10.12.2026; im Commit ff3f06d war noch
+  angenommen, sie zoegen mit um): Pi 2 behaelt BG01B1W6, Pi 1 behaelt BG01B8RX. In den Configs ist darum nur der
+  Messbereich getauscht, die Adressen sind wie vor dem Tausch.
   Folgen an Messstand II: Messbereich 20 statt 50 mL/min. Die Stickstoff-Spuelung in posthandling steht darum auf
   20 mL/min; gas_spuelung begrenzt eine gasrate ueber 20 auf 20 (10 min sind dann 200 statt 500 mL). In der
   Elektrolyse am 01.12. flossen 27,4 mL/min Produktgas bei 1,65 A - das liegt UEBER dem Messbereich. Der Zaehler

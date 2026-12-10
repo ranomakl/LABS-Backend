@@ -113,14 +113,14 @@ devices:
   # ---- Gashandling (Vorgabe 16.-20.11.2026; am 19.11. zuerst in config.yml/Messstand I gebaut, am 25.11.2026 hierher
   # umgezogen - docs/gashandling_19-11-2026.txt, Abschnitt 7) -------------------------------------------------------
   mfc2:                        # 07.12.2026 GETAUSCHT: hier haengt jetzt Bronkhorst "3" (Etikett; M18216421B, 20 mln/min N2,
-                               # bisher mfc3 an Messstand I). Bronkhorst "2" (M18212352C, 50 mln/min, Adapter BG01B1W6,
-                               # seit 25.11.2026 hier) ist dafuer an Messstand I (dort mfc3). Der NAME mfc2 bleibt, weil
-                               # alle Routinen hier so heissen. ANNAHME: der FTDI-Adapter BG01B8RX zieht mit dem Geraet
-                               # um (wie am 25.11.) - am Pi 2 mit tools/lese_mfc.py pruefen.
+                               # bisher mfc3 an Messstand I). Bronkhorst "2" (M18212352C, 50 mln/min, seit 25.11.2026 hier)
+                               # ist dafuer an Messstand I (dort mfc3). Der NAME mfc2 bleibt, weil alle Routinen hier so
+                               # heissen. Die FTDI-ADAPTER BLEIBEN an ihrem Pi (10.12.2026): nur die Geraete wurden umgesteckt,
+                               # die Adresse ist darum dieselbe wie vorher - geaendert ist nur der Messbereich.
                                # FOLGE: Messbereich nur noch 20 mL/min. gasrate ueber 20 wird auf 20 begrenzt; in der
                                # Elektrolyse flossen am 01.12. 27,4 mL/min Produktgas (1,65 A) - das ist ueber dem Bereich.
     driver: bronkhorst_mfc     # Bronkhorst "3" an Messstand I bestaetigt 27.10.2026: Knoten 03, 38400 Baud, 20000 uln/min.
-    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B8RX-if00-port0   # Adapter von Bronkhorst "3" (bis 07.12.: BG01B1W6)
+    address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B1W6-if00-port0   # Adapter bleibt am Pi 2 (ttyUSB2 am 25.11.)
     node: "03"                 # FLOW-BUS-Knotenadresse, zwei Hex-Zeichen
     max_flow_ml_min: 20.0      # Bronkhorst "3": 20 mln/min N2 (bis 07.12.2026: 50.0, Bronkhorst "2")
     serial_parameters:
