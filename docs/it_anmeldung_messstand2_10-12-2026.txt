@@ -45,8 +45,8 @@ Angaben zum Geraet:
 - Verantwortlich:    [Name, Telefon/E-Mail]
 - Betreuung:         [Arbeitsgruppe]
 
-Patch-Stand: Sicherheitsupdates werden am 10.12.2026 eingespielt (Debian-Paketquellen inkl.
-trixie-security), danach regelmaessig. Eine Serverdokumentation liegt vor und kann nachgereicht werden.
+Patch-Stand: Am 10.12.2026 vollstaendig aktualisiert (467 Pakete, inkl. aller Sicherheitsupdates aus
+trixie-security, Kernel 6.18), danach regelmaessig. Eine Serverdokumentation liegt vor und kann nachgereicht werden.
 
 Vielen Dank und viele Gruesse
 [Name]
@@ -70,7 +70,7 @@ B) Serverdokumentation Raspberry-PI-MP-001 (Messstand II)
 
 2. Betriebssystem
    OS:               Raspberry Pi OS 64 bit, Basis Debian GNU/Linux 13 (trixie)
-   Kernel:           6.12.75+rpt-rpi-2712 (Stand 10.12.2026, vor dem Patch)
+   Kernel:           6.18.65+rpt-rpi-2712 (seit Patch 10.12.2026; davor 6.12.75)
    Desktop:          labwc/Wayland (rpd-labwc), Autologin Benutzer pohlma (lightdm)
    Zeitzone/NTP:     Europe/Berlin, systemd-timesyncd aktiv, Uhr synchron
    Python:           3.13.5 (System), LABS-Backend in eigener venv
@@ -79,11 +79,12 @@ B) Serverdokumentation Raspberry-PI-MP-001 (Messstand II)
 
 3. Patch-Stand
    Erstinstallation:            Mai 2026 (letzte apt-Aktion 21.05.2026: screen, minicom)
-   Letztes System-Upgrade:      keines seit der Erstinstallation (Stand 10.12.2026 vormittags)
-   Ausstehend am 10.12.2026:    468 Pakete, davon 120 aus trixie-security (u. a. apt, bash,
-                                ca-certificates, chromium, util-linux, cifs-utils)
-   Patch am 10.12.2026:         apt update && apt full-upgrade, anschliessend Neustart
-                                (Ergebnis siehe Abschnitt 8)
+   Letztes System-Upgrade:      10.12.2026, 17:00-17:15 Uhr (apt full-upgrade, Protokoll
+                                /home/pohlma/patch_2026-12-10.log). Davor keines seit der
+                                Erstinstallation; es standen 468 Pakete aus, davon 120 aus
+                                trixie-security (u. a. apt, bash, ca-certificates, chromium,
+                                util-linux, cifs-utils).
+   Ausstehend nach dem Patch:   0 Pakete
    Automatische Updates:        unattended-upgrades NICHT installiert; apt-daily-upgrade.timer ist
                                 aktiv, laedt aber ohne unattended-upgrades nur Paketlisten/Downloads.
                                 Empfehlung: unattended-upgrades fuer trixie-security einrichten
@@ -135,7 +136,13 @@ B) Serverdokumentation Raspberry-PI-MP-001 (Messstand II)
                      127.0.0.1 binden oder per nftables nur das Frontend durchlassen.
 
 8. Patch-Protokoll
-   10.12.2026   Bestandsaufnahme (dieser Stand). Patch angestossen, Ergebnis wird hier nachgetragen.
+   10.12.2026   Bestandsaufnahme: 468 Updates offen (120 security), Kernel 6.12.75, letztes apt 21.05.2026.
+   10.12.2026   17:00-17:15 apt update && apt full-upgrade && apt autoremove (Skript
+                /home/pohlma/patch_messstand2.sh, Protokoll /home/pohlma/patch_2026-12-10.log):
+                467 aktualisiert, 40 neu, 17 entfernt, 0 Fehler, 0 offen. Kernel 6.18.65 installiert,
+                Chromium 147 -> 156. Neustart erforderlich (dbus, Kernel), nach dem Patch durchgefuehrt
+                ausserhalb eines Versuchs; LABS lief waehrend des Patches nicht.
+                Naechster Patch: spaetestens Januar 2027, siehe Empfehlung Abschnitt 3.
 
 9. Verweise
    docs/mail_it_feste_ip_pi_04-11-2026.txt     Anfrage feste IP fuer Messstand I (Vorlage)
