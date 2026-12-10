@@ -28,6 +28,8 @@ Angaben zum Gerät:
 - Hostname: Raspberry-PI-MP-002
 - MAC-Adresse WLAN: 88:a2:9e:cb:22:e5
 - Netz: WLAN "ufz-m2m"
+- Betriebssystem: Raspberry Pi OS (Debian 13 "trixie"), 64 Bit, Kernel 6.18.60
+- Letzter Patchlauf: 10.11.2026 (apt full-upgrade, 442 Pakete aktualisiert)
 - Standort: [Raum, Gebäude]
 - Verantwortlich: Rafael Kleiner, [Telefon/E-Mail]
 
@@ -41,6 +43,8 @@ Rafael Kleiner
 ----------------------------------------------------------------------------------------------
 
 Hinweise:
+- Serverdokumentation des Pi (Stand 10.12.2026), falls die IT sie anfordert:
+  docs/it_anmeldung_messstand1_10-12-2026.txt
 - Der LAN-Port des Pi ist fuer die Laborgeraete reserviert (Messstand I: Liquiline, Messstand II:
   Knauer-Ventil). Ins UFZ-Netz geht der Pi nur per WLAN; nur die WLAN-MAC angeben.
 - Falls die IT nach Port 5000 fragt: Weboberflaeche der Laborsteuerung, nur im UFZ-Netz / per VPN.

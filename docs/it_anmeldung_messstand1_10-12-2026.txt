@@ -1,0 +1,114 @@
+IT-Anmeldung Raspberry Pi Messstand I - Serverdokumentation Raspberry-PI-MP-002 (Stand 10.12.2026)
+====================================================================================================
+
+Gegenstueck zu docs/it_anmeldung_messstand2_10-12-2026.txt (Messstand II). Der Ticket-Text fuer
+Messstand I steht in docs/mail_it_feste_ip_pi_04-11-2026.txt (Teil A). Dieses Dokument ist Teil B:
+die Serverdokumentation des Pi, wie sie die IT fuer die Geraeteaufnahme ueblicherweise braucht.
+Alle Werte am 10.12.2026 direkt am Pi ausgelesen.
+
+Werte selbst nachpruefen:
+  IP/MAC WLAN:      ip -br addr show wlan0 ; ip -br link show wlan0
+  Patchstand:       zcat -f /var/log/apt/history.log* | grep Start-Date | tail -1
+                    apt list --upgradable | wc -l
+  Offene Ports:     ss -tulpn | grep LISTEN
+
+
+----------------------------------------------------------------------------------------------------
+B) Serverdokumentation Raspberry-PI-MP-002 (Messstand I)
+----------------------------------------------------------------------------------------------------
+
+1. Hardware
+   Modell:           Raspberry Pi 5 Model B Rev 1.1
+   Seriennummer:     46b394fa90b358b5
+   RAM:              8 GB
+   Speicher:         microSD 471 GB (Root 470,5 GB, davon 20 GB belegt), Boot 512 MB, zram-Swap 2 GB
+   Bootloader-EEPROM: rpi-eeprom-update meldet am 10.12.2026 ein verfuegbares Update (noch nicht
+                     eingespielt)
+   Peripherie USB:   USB-Hub (Huasheng), 5x FTDI FT232 (RS485/RS232-Adapter: 2 Schlauchpumpen
+                     Longer WT600-2J, 2 Bronkhorst-Massendurchflussregler, Endress+Hauser Liquiline),
+                     1x CH340 (Netzteil Joy-IT DPM86). Tastatur/Maus nur bei Bedarf.
+   GPIO:             Relaisplatine fuer die Gasweg-Ventile (GPIO17, GPIO27, GPIO22)
+
+2. Betriebssystem
+   OS:               Raspberry Pi OS 64 bit, Basis Debian GNU/Linux 13 (trixie), Image vom 21.04.2026
+   Kernel:           6.18.60+rpt-rpi-2712 (laeuft seit dem Neustart nach dem Patch vom 10.11.2026)
+   Desktop:          labwc/Wayland (rpd-labwc), Autologin Benutzer pohlma (lightdm)
+   Zeitzone/NTP:     Europe/Berlin, Zeitsynchronisation aktiv, Uhr synchron
+   Python:           3.13.5 (System), LABS-Backend und -Frontend in eigenen venvs
+   Paketquellen:     deb.debian.org trixie + trixie-updates, deb.debian.org trixie-security,
+                     archive.raspberrypi.com trixie
+
+3. Patch-Stand
+   Erstinstallation:            April 2026 (Image vom 21.04.2026)
+   Letztes System-Upgrade:      10.11.2026, 14:08-14:14 Uhr: apt full-upgrade (442 Pakete, danach
+                                0 offen) und apt autoremove. Seitdem keine weitere apt-Aktion.
+   Ausstehend am 10.12.2026:    170 Pakete, davon 24 aus trixie-security (u. a. openssl/libssl3,
+                                krb5-Bibliotheken, dbus, passwd/login.defs, zstd)
+                                (Paketlisten vom 09.12.2026)
+   Naechster Patch:             noch nicht terminiert; nur ausserhalb von Versuchen, LABS vorher
+                                beenden, danach Neustart und Geraetetest.
+   Automatische Updates:        unattended-upgrades NICHT installiert; apt-daily.timer und
+                                apt-daily-upgrade.timer sind aktiv, laden aber ohne
+                                unattended-upgrades nur Paketlisten. Empfehlung wie bei Messstand II:
+                                unattended-upgrades fuer trixie-security einrichten oder monatlich
+                                von Hand patchen.
+
+4. Netzwerk
+   wlan0:            141.65.150.197/20 per DHCP, Gateway 141.65.144.1, SSID ufz-m2m,
+                     MAC 88:a2:9e:cb:22:e5  -> einzige Schnittstelle ins UFZ-Netz
+   eth0:             NetworkManager-Modus "link-local" (169.254.x.x), nur Direktverbindung zu
+                     Laborgeraeten (microGC Inficon Fusion 169.254.1.1, bei Bedarf Liquiline).
+                     MAC 88:a2:9e:cb:22:e4. Am 10.12.2026 kein Kabel gesteckt. Kein Routing ins
+                     UFZ-Netz.
+   Weitere WLAN-Profile: zwei Handy-Hotspots (Notbetrieb), nicht verbunden
+   Hostname:         Raspberry-PI-MP-002 (Messstand II: Raspberry-PI-MP-001)
+   IPv6:             nur Link-Local
+   DNS/mDNS:         avahi-daemon aktiv (Raspberry-PI-MP-002.local im lokalen Netz)
+
+5. Dienste und offene Ports (Stand 10.12.2026, LABS nicht gestartet)
+   22/tcp    sshd              dauerhaft, alle Schnittstellen
+   111/tcp+udp rpcbind         dauerhaft, alle Schnittstellen (NFS-Hilfsdienst, wird nicht gebraucht,
+                               Kandidat zum Abschalten: systemctl disable --now rpcbind)
+   5353/udp  avahi-daemon      mDNS
+   Bei laufendem LABS zusaetzlich:
+   5000/tcp  Frontend (Flask)  Weboberflaeche mit Login, alle Schnittstellen
+   11123/tcp Backend (Twisted) HTTP-API OHNE Login, alle Schnittstellen (siehe Abschnitt 7)
+   Nicht vorhanden: PHP, Apache, nginx, Docker, Datenbankserver (Frontend nutzt SQLite-Datei),
+   dnsmasq, xrdp, rpi-connect.
+   Installiert, aber aus: wayvnc (VNC), cups (Druckdienst, nicht aktiv).
+
+6. Benutzer und Zugang
+   Lokale Konten:    pohlma (uid 1000, Gruppen sudo, dialout, gpio, i2c, spi, adm u. a.), root (kein
+                     eigenes Login), sonst nur Systemkonten
+   Anmeldung:        lokal per Tastatur/Monitor (Autologin Desktop), SSH mit Passwort (Standard-
+                     Konfiguration, kein Key-Zwang eingestellt)
+   sudo:             Benutzer pohlma mit Passwort
+   Firewall:         keine (nftables vorhanden, aber inaktiv; ufw nicht installiert)
+   GitHub:           Push der drei LABS-Repos per Zugangstoken (Konto ranomakl)
+
+7. Anwendung (LABS)
+   Pfad:             /home/pohlma/LABS/ mit LABS-Backend, LABS-User-Interface, LABS-DeviceDummys
+                     (GitHub ranomakl, Pi zieht per git pull)
+   Konfiguration:    config.yml (Messstand I; keine station.conf)
+   Start/Stopp:      Desktop-Symbole "LABS starten"/"LABS beenden" bzw. tools/labs_start.sh,
+                     kein Autostart, kein systemd-Dienst
+   Backend:          Python 3.13 / Twisted 26.4, pyserial 3.5, gpiozero; Port 11123
+   Frontend:         Python Flask, SQLite; Port 5000, Login vorhanden
+   Logs/Messdaten:   LABS-Backend/logs/ (6,9 GB), nur auf der SD-Karte, kein Backup
+   Offener Punkt:    Port 11123 ist ohne Anmeldung aus dem Netz erreichbar (inkl. /api/shutdown),
+                     bereits in docs/fernzugriff_messstand1_19-11-2026.md festgehalten. Fuer die IT
+                     relevant, falls nach exponierten Diensten gefragt wird. Abhilfe: Backend nur auf
+                     127.0.0.1 binden oder per nftables nur das Frontend durchlassen.
+
+8. Patch-Protokoll
+   10.11.2026   Erster Patch seit der Installation: apt full-upgrade, 442 Pakete, Kernel 6.12.75 ->
+                6.18.60. Neustart danach, neuer Kernel laeuft.
+   10.12.2026   Bestandsaufnahme (dieser Stand): 170 Pakete offen, davon 24 Sicherheitsupdates;
+                Bootloader-Update verfuegbar. Nicht gepatcht.
+
+9. Verweise
+   docs/mail_it_feste_ip_pi_04-11-2026.txt     Anfrage feste IP fuer Messstand I (Ticket-Text)
+   docs/it_anmeldung_messstand2_10-12-2026.txt Ticket-Vorlage und Serverdokumentation Messstand II
+   docs/fernzugriff_messstand1_19-11-2026.md   Fernzugriff, Zugriffsschutz, Port 11123
+   docs/pi_einrichtung_checkliste.md           Einrichtung eines Pi fuer LABS
+   docs/neuer_pi_tipps_02-11-2026.txt          Ergaenzungen zur Einrichtung
