@@ -91,7 +91,12 @@ class Setup(IObserver, StateMachineMixIn, BaseObservable):
                 self.disabled_devices.append(name)
                 self.log.info("Geraet {name} ist deaktiviert (enabled: false) und wird nicht verbunden.", name=name)
                 continue
-            deferred_devices.append(self.get_device_or_channel(name, parameters))
+            # 11.12.2026: `kritisch: true/false` ueberschreibt die Vorgabe des Treibers (Pumpen und
+            # Stromquellen kritisch, alle anderen nicht) - s. DeviceAndChannelBase.kritisch.
+            kritisch = parameters.pop("kritisch", None)
+            if kritisch is not None and not isinstance(kritisch, bool):
+                raise ValueError(f"Geraet {name}: kritisch muss true oder false sein, nicht {kritisch!r}")
+            deferred_devices.append(self.get_device_or_channel(name, parameters, kritisch))
 
         # consumeErrors: ein Geraet, das nicht verbindet, darf den Start der uebrigen nicht blockieren.
         # Der Fehler ist in get_device_or_channel bereits protokolliert.
@@ -299,7 +304,7 @@ class Setup(IObserver, StateMachineMixIn, BaseObservable):
             states.append(entry)
         return states
 
-    def get_device_or_channel(self, name, parameters):
+    def get_device_or_channel(self, name, parameters, kritisch=None):
         try:
             deferred_device_or_channel = self._device_factory.construct_device(conditionhandler=self.conditionhandler,
                                                                                **parameters)
@@ -310,6 +315,11 @@ class Setup(IObserver, StateMachineMixIn, BaseObservable):
             return defer.fail()
 
         def observe_and_add(device_or_channel, name):
+            if kritisch is not None:
+                getattr(device_or_channel, "device", device_or_channel).kritisch = kritisch
+            self.log.info("Geraet {name}: {art}", name=name,
+                          art="kritisch - Ausfall bricht den Versuch ab" if getattr(device_or_channel, "kritisch", True)
+                          else "nicht kritisch - bei Ausfall laeuft der Versuch weiter")
             device_or_channel.subscribe(self)
             self.conditionhandler.add_observable(device_or_channel)
             try:

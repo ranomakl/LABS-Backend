@@ -212,6 +212,7 @@ class VerbindungsverlustExperimentTest(unittest.TestCase):
         self.pump = FakeDevice("127.0.0.1:2")
         for dev in (self.psu, self.pump):
             dev._state = devicestate.Ready(dev)
+            dev.kritisch = True                           # Netzteil und Pumpe: Ausfall bricht ab (11.12.2026)
             dev.protocol = FakeProtocol(dev, self.clock)
             dev.connect = lambda: defer.Deferred()        # kein Reconnect im Test
         setup = SimpleNamespace(conditionhandler=ConditionHandler(), config={"log_level": "warn"})

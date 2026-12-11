@@ -269,10 +269,13 @@ class ObservableInsideIntervalCondition(ABCondition):
 class DevicesStateEqualsCondition(ABCondition):
     def __init__(
             self, title, devices: list[AbstractBaseDevice],
-            target_state: devicestate.DeviceState = devicestate.Waiting):
+            target_state: devicestate.DeviceState = devicestate.Waiting, ausgenommen=None):
         super().__init__(title)
         self.observable_objects = devices
         self.target_state = target_state
+        # 11.12.2026: ausgenommen(device) -> True: das Geraet zaehlt nicht mit (nicht kritisches Geraet, das im
+        # Lauf ausgefallen ist - es erreicht den Zielzustand nie, der Versuch soll trotzdem zu Ende laufen).
+        self.ausgenommen = ausgenommen
 
     def __repr__(self) -> str:
         return (
@@ -287,13 +290,15 @@ class DevicesStateEqualsCondition(ABCondition):
         # Bedingung auf denselben Geraeten die eigene: nach "Stop Experiments" (15:44) feuerte beim Ende
         # der naechsten Spuelung (15:47) die alte Bedingung, die der Spuelung nie - der Lauf blieb Running.
         correct_states = True
-        for device in self.observable_objects:
+        devices = [device for device in self.observable_objects
+                   if self.ausgenommen is None or not self.ausgenommen(device)]
+        for device in devices:
             correct_states = (
                 correct_states and device.state == self.target_state
                 and self not in getattr(device.stateobject, "triggered_conditions", ())
             )
         if correct_states:
-            for device in self.observable_objects:
+            for device in devices:
                 if not hasattr(device.stateobject, "triggered_conditions"):
                     device.stateobject.triggered_conditions = set()
                 device.stateobject.triggered_conditions.add(self)

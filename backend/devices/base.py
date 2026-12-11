@@ -131,6 +131,12 @@ class BaseDeviceProtocolFactory(ClientFactory):
 
 
 class DeviceAndChannelBase(StateDeviceMixIn, BaseObservable, ABC):
+    # 11.12.2026 (Vorgabe): ein Versuch bricht nur ab, wenn ein KRITISCHES Geraet ausfaellt (Zustand Error /
+    # Shutdown). Kritisch sind Pumpen (pump_base) und Stromquellen (psu_base); alle anderen Geraete (microGC,
+    # Bronkhorst, Liquiline, Ventile ...) fallen fuer den Rest des Laufs aus, der Versuch laeuft weiter
+    # (Experiment.update). Je Geraet in der Config ueberschreibbar: `kritisch: true` / `kritisch: false`.
+    kritisch = False
+
     def __init__(self, *args, **kwargs):
         self.active_repeated_commands = {}
         super().__init__(*args, **kwargs)
@@ -588,6 +594,10 @@ class MultichannelBaseDevice(AbstractBaseDevice, ABC):
 
 
 class ChannelProxy(ICommander, DeviceAndChannelBase):
+    @property
+    def kritisch(self):
+        return getattr(self.device, "kritisch", False)      # ein Kanal ist so wichtig wie sein Geraet
+
     def __init__(self, channel: int, device: MultichannelBaseDevice, *args, **kwargs):
         self.channel = channel
         self.device = device

@@ -3,6 +3,7 @@ from abc import ABC, abstractmethod
 
 
 class BaseDevice(AbstractBaseDevice, ABC):
+    kritisch = True      # faellt eine Stromquelle aus, bricht der Versuch ab (devices/base.py, 11.12.2026)
     """Gemeinsame Schnittstelle aller Spannungsquellen (Joy-IT DPM86xx, TDK Lambda Z+, spaeter Keithley).
     Experimente in config.yml sollen nur diese Methoden benutzen, damit das Geraet per Treiberwechsel
     austauschbar bleibt. Messwerte kommen ueber die Observables "voltage" (V) und "current" (A)."""

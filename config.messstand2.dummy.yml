@@ -125,6 +125,7 @@ devices:
     simulate: true             # Dummy-Umgebung: gpiozero-Mock, kein echtes Relais
   lowflow_pumpe:
     driver: raspi_gpio_relay_valve
+    kritisch: true             # 11.12.2026: ist eine Pumpe - Ausfall bricht den Versuch ab (Relais sonst nicht kritisch)
     address: "GPIO17"
     pin: 17
     inverted: false            # wie config.messstand2.yml: Low = aus, High = an (Befund 25.11.2026)

@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 import subprocess
 import sys
+import time
 
 from twisted.logger import FilteringLogObserver, LogLevelFilterPredicate, LogLevel, jsonFileLogObserver, globalLogPublisher, Logger, textFileLogObserver
 from twisted.internet import defer
@@ -49,6 +50,13 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
         self._zwischenspeichern = None    # LoopingCall, s. start_log_observer
         self._log_gedrosselt = False
         super().__init__(initial_stateclass=Waiting)
+        # 11.12.2026: nicht kritische Geraete (device.kritisch False), die in diesem Lauf ausgefallen sind
+        # (Geraet -> Name). Bleibt bis zum Laufende - auch wenn sich das Geraet wiederverbindet: seine Befehle
+        # sind verloren, es wird am Ende nicht mehr abgewartet. `ausfaelle` steht in lauf.json.
+        self.ausgefallen = {}
+        self.ausfaelle = []
+        self._ende = None           # Deferred "alle Geraete beim letzten Befehl", s. _run_command
+        self._ende_offen = set()
         self.commands = commands
         self.subexperiments = subexperiments
         self.command_index = 0
@@ -151,6 +159,8 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
             "starting_time": self.starting_time,
             "finishing_time": self.finishing_time,
             "final_state": self.state.__name__ if self.finishing_time else None,
+            # 11.12.2026: nicht kritische Geraete, die im Lauf ausgefallen sind (Versuch lief weiter)
+            "ausfaelle": self.ausfaelle,
             # 01.12.2026: wie values.json aufgezeichnet wurde (tools/auswertung.py richtet CSV/Bericht danach)
             "aufzeichnung": self.aufzeichnung.einstellung if self.aufzeichnung.aktiv else None,
         }
@@ -192,8 +202,45 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
         for device in self.observed_only_devices.values():
             device.unsubscribe(self)
 
+    # ---- nicht kritische Geraete (11.12.2026) ------------------------------------------------------------
+    _AUSFALL = (devicestate.Error, devicestate.Shutdown)
+
+    def _ist_ausgefallen(self, device) -> bool:
+        """True fuer ein nicht kritisches Geraet, das in diesem Lauf ausgefallen ist (auch wenn es vor dem
+        Start schon im Error-Zustand war und deshalb kein Update kam)."""
+        if device in self.ausgefallen:
+            return True
+        if not getattr(device, "kritisch", True) and getattr(device, "state", None) in self._AUSFALL:
+            self._ausfall_merken(device, device.state.__name__)
+            return True
+        return False
+
+    def _ausfall_merken(self, device, zustand: str):
+        if device in self.ausgefallen:
+            return
+        name = self._device_to_name.get(device, getattr(device, "log_name", str(device)))
+        self.ausgefallen[device] = name
+        self.ausfaelle.append({"geraet": name, "zustand": zustand, "zeit": time.time()})
+        self.log.warn("GERAET AUSGEFALLEN: {name} ist im Zustand {zustand}. Es ist nicht kritisch (kritisch sind "
+                      "Pumpen und Stromquellen) - der Versuch laeuft OHNE dieses Geraet weiter; seine restlichen "
+                      "Befehle und Messwerte dieses Laufs entfallen.", name=name, zustand=zustand)
+
+    def _ende_erreicht(self, result, device):
+        self._ende_offen.discard(device)
+        self._ende_pruefen()
+        return result
+
+    def _ende_pruefen(self):
+        """Feuert das Laufende, sobald kein nicht ausgefallenes Geraet mehr auf seinen Wartebefehl wartet."""
+        if self._ende is None or self._ende.called:
+            return
+        if all(device in self.ausgefallen for device in self._ende_offen):
+            self._ende.callback(None)
+
     def _stop_devices(self, result):
-        condition = DevicesStateEqualsCondition(f"Devices stopped by {self.log_name}", self.devices_and_channels.values(), devicestate.Stopped)
+        aktive = [device for device in self.devices_and_channels.values() if not self._ist_ausgefallen(device)]
+        condition = DevicesStateEqualsCondition(f"Devices stopped by {self.log_name}", self.devices_and_channels.values(),
+                                                devicestate.Stopped, ausgenommen=self._ist_ausgefallen)
         self._stop_condition = condition
         for name, device in self.devices_and_channels.items():
             # 08.10.2026: Ein Geraet, dessen stop() eine Ausnahme wirft (z.B. Error-Zustand), darf nicht
@@ -208,6 +255,11 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
                 # uebernimmt der Error-Zustand des Geraets (devicestate.Error).
                 deferred.addErrback(lambda failure, name=name: self.log.error(
                     "Shutdown commands for {name} NOT confirmed: {err}", name=name, err=failure.getErrorMessage()))
+        if not aktive:
+            # Alle Geraete des Laufs sind (nicht kritisch) ausgefallen: niemand meldet mehr "Stopped", die
+            # Bedingung wuerde nie geprueft. Die Abschaltbefehle oben sind trotzdem verschickt.
+            self._stop_condition = None
+            return defer.succeed(None)
         return self.factory.setup.conditionhandler.add_condition(condition)
 
     def stop(self):
@@ -224,14 +276,34 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
             self.command_index += 1
             experiment.execute().addCallback(lambda _: self._run_command())
         except IndexError:
-            condition = DevicesWaitingCondition(f"Devices reached last command of {self.log_name}", list(self.devices_and_channels.values()))
-            wait_commands = [device.wait for device in self.devices_and_channels.values()]
-            experiment_done = defer.DeferredList([command(condition).deferred_result for command in wait_commands])
+            condition = DevicesWaitingCondition(f"Devices reached last command of {self.log_name}", list(self.devices_and_channels.values()),
+                                                ausgenommen=self._ist_ausgefallen)
+            # ausgefallene, nicht kritische Geraete nehmen keinen Wartebefehl mehr an und werden nicht abgewartet
+            # Der Versuch ist zu Ende, wenn der Wartebefehl jedes NICHT ausgefallenen Geraets durch ist
+            # (_ende_pruefen). Vorher DeferredList ueber alle: der Wartebefehl eines ausgefallenen Geraets wird
+            # mit dessen Befehlsschlange verworfen und meldet sich nie - der Versuch hing dann fuer immer.
+            experiment_done = self._ende = defer.Deferred()
+            self._ende_offen = set()
+            for device in list(self.devices_and_channels.values()):
+                if self._ist_ausgefallen(device):
+                    continue
+                self._ende_offen.add(device)
+                device.wait(condition).deferred_result.addBoth(self._ende_erreicht, device)
+            self._ende_pruefen()
             experiment_done.addCallback(self._commands_finished)
             experiment_done.addCallback(self.set_state, Finished)
             experiment_done.addCallback(self.deferred_success.callback)
         else:
-            function(*args, **kwargs)  
+            try:
+                function(*args, **kwargs)
+            except Exception as error:  # noqa: BLE001
+                # 11.12.2026: Befehl an ein nicht kritisches Geraet, das ausgefallen ist (Error/Shutdown nimmt
+                # keine Befehle an) -> ueberspringen, der Versuch laeuft weiter. Alles andere wie bisher.
+                device = getattr(function, "__self__", None)
+                if device is None or not self._ist_ausgefallen(device):
+                    raise
+                self.log.warn("Befehl {befehl} an das ausgefallene Geraet {name} uebersprungen: {error}",
+                              befehl=getattr(function, "__name__", function), name=self.ausgefallen[device], error=error)
             self.command_index += 1
             self._run_command()
         
@@ -248,8 +320,26 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
         # 12.10.2026: auch "Shutdown". Ein Geraet, das waehrend des Laufs die Verbindung verliert oder
         # heruntergefahren wird, muss das Experiment beenden (uebrige Geraete abschalten, Messwerte
         # sichern) - vorher lief das Experiment in dem Fall einfach weiter.
+        # 11.12.2026 (Vorgabe): nur KRITISCHE Geraete (Pumpen, Stromquellen; device.kritisch) beenden den
+        # Versuch. Faellt ein anderes Geraet aus (microGC, Bronkhorst, Liquiline ...), laeuft der Versuch ohne
+        # es weiter: Warnung im Log, Eintrag `ausfaelle` in lauf.json, am Ende wird es nicht mehr abgewartet.
         if observable_key == "state" and updated_value in ("Error", "Shutdown"):
-            self.state = Failed
+            if getattr(observable, "kritisch", True):
+                self.state = Failed
+                return
+            neu = observable not in self.ausgefallen
+            self._ausfall_merken(observable, updated_value)
+            if not neu or not isinstance(self.stateobject, Running):
+                return
+            if (getattr(self, "superexperiment", None) is None and self.devices_and_channels
+                    and all(device in self.ausgefallen for device in self.devices_and_channels.values())):
+                self.log.error("Alle Geraete dieses Versuchs sind ausgefallen - Abbruch.")
+                self.state = Failed
+                return
+            # Wartet der Versuch schon auf sein Ende (alle Geraete beim letzten Befehl), hing er bisher an
+            # diesem Geraet: Bedingungen mit dem Geraet jetzt neu pruefen.
+            self.factory.setup.conditionhandler.update(observable, observable_key, updated_value, timestamp)
+            self._ende_pruefen()
 
 
 class Subexperiment(Experiment):
