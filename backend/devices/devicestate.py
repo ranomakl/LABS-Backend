@@ -132,9 +132,49 @@ class Error(DeviceState):
         super().__init__(device, *args, **kwargs)
         self._retry_call = None     # IDelayedCall der naechsten stop()-Wiederholung
         self._in_flight = False     # laeuft gerade ein dringender Befehl auf der Leitung?
+        self._recovery_call = None  # IDelayedCall des naechsten Wiederbelebungsversuchs (nicht kritische Geraete)
 
     def enter(self):
         self.device.cmd_queue = []
+        self._schedule_recovery()
+
+    # 15.12.2026 (Vorgabe): Ein NICHT kritisches Geraet (microGC, Bronkhorst, Liquiline ...) soll nach einem
+    # Ausfall von selbst wieder hochfahren und weiter benutzt werden. Mit Verbindung (Timeouts, Fehlerantwort)
+    # blieb es bisher bis zum Backend-Neustart im Error-Zustand. Jetzt: device.wiederbeleben() in wachsenden
+    # Abstaenden (AbstractBaseDevice.naechste_wiederbelebung_s), bis die initial_commands durchlaufen -> Ready.
+    # Ohne Verbindung uebernimmt wie bisher die Reconnect-Schleife (connection_lost). Kritische Geraete
+    # (Pumpen, Stromquellen) bleiben unveraendert im Error-Zustand - ihr Ausfall bricht den Versuch ab.
+    def _schedule_recovery(self, delay=None):
+        device = self.device
+        if getattr(device, "kritisch", True) or not hasattr(device, "wiederbeleben"):
+            return
+        if self._recovery_call is not None and self._recovery_call.active():
+            return
+        self._recovery_call = self.callLater(device.naechste_wiederbelebung_s() if delay is None else delay,
+                                             self._recover)
+
+    def _cancel_recovery(self):
+        if self._recovery_call is not None and self._recovery_call.active():
+            self._recovery_call.cancel()
+        self._recovery_call = None
+
+    def _recover(self):
+        self._recovery_call = None
+        device = self.device
+        if device.stateobject is not self:
+            return
+        stop_laeuft = self._in_flight or (self._retry_call is not None and self._retry_call.active())
+        if stop_laeuft or device.cmd_queue or getattr(device, "protocol", None) is None:
+            # Abschaltbefehle unterwegs (die sind selbst der Lebenstest) oder keine Verbindung (Reconnect-
+            # Schleife laeuft): spaeter noch einmal nachsehen.
+            self._schedule_recovery(self.RETRY_INTERVAL * 3)
+            return
+        try:
+            device.wiederbeleben()
+        except Exception as error:  # noqa: BLE001 - der Versuch darf an nichts scheitern
+            device.log.error("Error state: wiederbeleben() raised {error}", error=error)
+            if device.stateobject is self:
+                self._schedule_recovery()
 
     def send_cmd(self, cmd: ABDeviceCommand):
         if not cmd.parameters.urgent:
@@ -214,6 +254,7 @@ class Error(DeviceState):
             super().new_state(state, *args, **kwargs)
         elif isinstance(state, (Stopped, Shutdown, NotReady, Initializing)):
             self._cancel_stop_retry()
+            self._cancel_recovery()
             super().new_state(state, *args, **kwargs)
 
 

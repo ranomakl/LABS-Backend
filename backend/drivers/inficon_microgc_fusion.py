@@ -234,7 +234,7 @@ def plan_times(minutes, until_minutes=None):
 class _Schedule:
     """Zustand eines laufenden GC-Messplans (ein Plan je Geraet)."""
     def __init__(self, prefix, tags, minutes, poll_interval, save_dir, continuous=False, until_minutes=None,
-                 final_run=False, streams=None):
+                 final_run=False, streams=None, elapsed_s=0.0):
         self.prefix = prefix
         # 26.10.2026 Drei Zellen an einem GC (docs/gc_rundlauf_3_zellen_26-10-2026.md): `streams` = Namen
         # der Gasstroeme (z.B. Z1;Z2;Z3), die im Kreis gemessen werden - jeder faellige Lauf misst den
@@ -249,7 +249,9 @@ class _Schedule:
         self.until_s = 60.0 * float(until_minutes) if until_minutes not in (None, "") else None
         self.poll_interval = float(poll_interval)
         self.save_dir = Path(save_dir) if save_dir else default_save_dir()
-        self.t0 = time.time()
+        # elapsed_s > 0 (15.12.2026): Plan wird nach einem Geraeteausfall fortgesetzt - t0 bleibt der Start des
+        # urspruenglichen Plans, damit Laufnamen ('<prefix>_<t> min') und until_minutes weiter stimmen.
+        self.t0 = time.time() - float(elapsed_s)
         self.timers = []
         self.due = []            # faellige, noch nicht gestartete Zeitpunkte (min)
         self.active = None       # Zeitpunkt des gerade laufenden Laufs
@@ -621,8 +623,25 @@ class Device(BaseDevice, SinglechannelBaseDevice):
     #   Geraet laufender Lauf laeuft dort zu Ende (cmd.abort bewusst nicht benutzt).
     # -----------------------------------------------------------------------------------------
 
+    def wiederaufnahme(self, method_name, args, kwargs, elapsed_s):
+        """Messplan nach einem Ausfall fortsetzen statt von vorn beginnen: die Zeitpunkte bleiben, der Plan
+        bekommt die schon vergangene Zeit mit (run_schedule_named, elapsed_s). Ist vom Plan nichts mehr uebrig,
+        entfaellt er. Alles andere wie in der Vorgabe (z.B. start_bakeout: Restzeit)."""
+        if method_name != "run_schedule_named":
+            return super().wiederaufnahme(method_name, args, kwargs, elapsed_s)
+        kwargs = dict(kwargs)
+        times, continuous = plan_times(kwargs.get("minutes", "0;10;20"), kwargs.get("until_minutes"))
+        until = kwargs.get("until_minutes")
+        until_s = 60.0 * float(until) if until not in (None, "") else None
+        offen = [m for m in times if 60.0 * m >= elapsed_s]
+        ende_offen = until_s is not None and (elapsed_s < until_s or _truthy(kwargs.get("final_run", False)))
+        if not offen and not (continuous and until_s is not None and elapsed_s < until_s) and not ende_offen:
+            return None
+        kwargs["elapsed_s"] = float(elapsed_s)
+        return list(args), kwargs
+
     def run_schedule_named(self, method_name, prefix, minutes="0;10;20", tags="", poll_interval=5,
-                           save_dir="", until_minutes=None, final_run=False, streams="", **kwargs):
+                           save_dir="", until_minutes=None, final_run=False, streams="", elapsed_s=0.0, **kwargs):
         """Messplan: zu jedem Zeitpunkt in `minutes` (Minuten ab jetzt, Trenner ';') einen benannten
         Lauf '<prefix>_<t> min' mit `tags` (Trenner ';') starten. Rueckgabe: Deferred, das feuert,
         wenn der letzte Lauf abgeholt ist (Geraet war bis dahin Busy).
@@ -639,13 +658,23 @@ class Device(BaseDevice, SinglechannelBaseDevice):
         stream_names = self._stream_names(streams)
         if not times and not continuous:
             raise ValueError(f"GC-Messplan ohne Zeitpunkte: {minutes!r}")
+        # elapsed_s > 0 (15.12.2026, Wiederaufnahme nach Geraeteausfall): der Plan laeuft seit elapsed_s
+        # Sekunden. Zeitpunkte, die schon vorbei sind, entfallen; die uebrigen behalten Zeitpunkt und Namen.
+        elapsed_s = max(0.0, float(elapsed_s or 0.0))
+        if elapsed_s > 0:
+            verpasst = [m for m in times if 60.0 * m < elapsed_s]
+            times = [m for m in times if 60.0 * m >= elapsed_s]
+            self.log.warn("GC-Messplan '{prefix}' wird nach {t:.1f} min FORTGESETZT (Geraet war ausgefallen): "
+                          "{n} Zeitpunkte entfallen ({verpasst}), {rest} folgen noch.", prefix=prefix,
+                          t=elapsed_s / 60.0, n=len(verpasst), verpasst=verpasst, rest=len(times))
         if self._schedule is not None and not self._schedule.cancelled and self._schedule.is_open():
             self.log.warn("GC-Messplan laeuft bereits - der alte wird abgebrochen.")
             self._cancel_schedule("replaced")
         tag_list = [t.strip() for t in str(tags).split(";") if t.strip()]
         schedule = self._schedule = _Schedule(prefix, tag_list, times, poll_interval, save_dir,
                                               continuous=continuous, until_minutes=until_minutes,
-                                              final_run=_truthy(final_run), streams=stream_names)
+                                              final_run=_truthy(final_run), streams=stream_names,
+                                              elapsed_s=elapsed_s)
         if stream_names:
             self.log.info("GC-Messplan '{prefix}': {n} Gasstroeme im Kreis: {streams} (Spuelzeit {flush:g} s)",
                           prefix=prefix, n=len(stream_names), streams=stream_names, flush=self.flush_s)
@@ -675,9 +704,9 @@ class Device(BaseDevice, SinglechannelBaseDevice):
         if continuous:
             schedule.timers.append(self.callLater(0.0, self._schedule_next, schedule))
         for minute in times:
-            schedule.timers.append(self.callLater(max(0.0, 60.0 * minute), self._schedule_due, schedule, minute))
+            schedule.timers.append(self.callLater(max(0.0, 60.0 * minute - elapsed_s), self._schedule_due, schedule, minute))
         if schedule.final_run:
-            schedule.timers.append(self.callLater(schedule.until_s, self._schedule_final_due, schedule))
+            schedule.timers.append(self.callLater(max(0.0, schedule.until_s - elapsed_s), self._schedule_final_due, schedule))
         return wait_command.deferred_result
 
     def _schedule_due(self, schedule, minute):

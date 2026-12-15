@@ -137,6 +137,29 @@ class DeviceAndChannelBase(StateDeviceMixIn, BaseObservable, ABC):
     # (Experiment.update). Je Geraet in der Config ueberschreibbar: `kritisch: true` / `kritisch: false`.
     kritisch = False
 
+    # 15.12.2026: Wiederaufnahme im laufenden Versuch. Ist ein nicht kritisches Geraet nach einem Ausfall wieder
+    # da, schickt der Versuch dessen bisherige Befehle noch einmal (Experiment._wiederaufnehmen) und fragt hier
+    # je Befehl nach: unveraendert, angepasst oder gar nicht.
+    NICHT_WIEDERHOLEN = ()      # Methodennamen, die nach einem Ausfall NICHT noch einmal laufen duerfen
+
+    def wiederaufnahme(self, method_name, args, kwargs, elapsed_s):
+        """-> (args, kwargs) fuer die Wiederholung oder None (Befehl entfaellt).
+        Vorgabe: Methoden aus NICHT_WIEDERHOLEN entfallen; eine Dauer `minutes` wird um die seit dem
+        urspruenglichen Befehl vergangene Zeit gekuerzt (ist sie schon um, entfaellt der Befehl) - der Versuch
+        soll durch den Ausfall nicht laenger werden. Treiber mit eigenem Zeitplan ueberschreiben das."""
+        if method_name in self.NICHT_WIEDERHOLEN:
+            return None
+        kwargs = dict(kwargs)
+        if "minutes" in kwargs:
+            try:
+                rest = float(kwargs["minutes"]) - elapsed_s / 60.0
+            except (TypeError, ValueError):
+                return list(args), kwargs
+            if rest <= 0:
+                return None
+            kwargs["minutes"] = rest
+        return list(args), kwargs
+
     def __init__(self, *args, **kwargs):
         self.active_repeated_commands = {}
         super().__init__(*args, **kwargs)
@@ -313,6 +336,37 @@ class AbstractBaseDevice(ICommander, ICommunicator, DeviceAndChannelBase):
         with self.commandseries as series:
             self.initial_commands()
         return series.deferred_result.addCallback(lambda _: protocol)
+
+    # ---- nicht kritisches Geraet nach einem Ausfall wieder hochfahren (15.12.2026) ------------------------
+    WIEDERBELEBUNG_INTERVAL = 15.0      # s bis zum ersten Versuch nach dem Ausfall
+    WIEDERBELEBUNG_MAX = 300.0          # s Obergrenze; der Abstand verdoppelt sich je Versuch
+    WIEDERBELEBUNG_RUHE = 600.0         # so lange ohne Versuch -> der Abstand beginnt wieder bei INTERVAL
+    _wiederbelebungen = 0
+    _wiederbelebt_um = 0.0
+
+    def naechste_wiederbelebung_s(self) -> float:
+        if time.time() - self._wiederbelebt_um > self.WIEDERBELEBUNG_RUHE:
+            self._wiederbelebungen = 0
+        return min(self.WIEDERBELEBUNG_INTERVAL * 2 ** self._wiederbelebungen, self.WIEDERBELEBUNG_MAX)
+
+    def wiederbeleben(self) -> defer.Deferred:
+        """Aus dem Error-Zustand MIT Verbindung neu hochfahren: wie nach einer Wiederverbindung die
+        initial_commands schicken (devicestate.Error._recover). Antwortet das Geraet, ist es danach Ready und
+        ein laufender Versuch nimmt es wieder auf; antwortet es nicht, landet es wieder im Error-Zustand und
+        der naechste Versuch folgt spaeter."""
+        self._wiederbelebungen += 1
+        self._wiederbelebt_um = time.time()
+        self.log.warn("Error state: Wiederbelebungsversuch {n} (initial_commands) fuer {address}",
+                      n=self._wiederbelebungen, address=self.full_address)
+        self.state = devicestate.Initializing
+        with self.commandseries as series:
+            self.initial_commands()
+
+        def zurueck(result):
+            self.log.warn("WIEDER DA: {address} antwortet wieder (nach {n} Versuch(en)).",
+                          address=self.full_address, n=self._wiederbelebungen)
+            return result
+        return series.deferred_result.addCallbacks(zurueck, lambda failure: None)
 
     def _new_protocol_deferred(self) -> defer.Deferred:
         # Beim ersten Verbinden ist d_protocol frisch; bei einer Wiederverbindung wurde es schon gefeuert

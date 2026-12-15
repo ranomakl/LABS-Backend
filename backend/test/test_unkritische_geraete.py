@@ -7,6 +7,7 @@ Lauf: python -m twisted.trial backend.test.test_unkritische_geraete"""
 import gc
 import importlib
 import json
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -63,6 +64,8 @@ class _Basis(unittest.TestCase):
         self.patch(AbstractBaseDevice, "callLater", self.clock.callLater)
         self.patch(conditions_module, "reactor", self.clock)
         self.patch(Experiment, "write_report", lambda self: None)
+        self.patch(Experiment, "callLater", self.clock.callLater)
+        self.patch(time, "time", lambda: 1_800_000_000.0 + self.clock.seconds())   # Laufzeit = simulierte Uhr
         self.pump = self.geraet("127.0.0.1:1", kritisch=True)
         self.gc_ = self.geraet("127.0.0.1:2", kritisch=False)        # steht fuer microGC / Bronkhorst / Liquiline
         self.setup = SimpleNamespace(conditionhandler=ConditionHandler(), config={"log_level": "warn"})
@@ -72,8 +75,8 @@ class _Basis(unittest.TestCase):
         self.factory = SimpleNamespace(experiment_observable_details=[], setup=self.setup, experiment_name="test")
         self.ergebnis = []
 
-    def geraet(self, adresse, kritisch):
-        dev = FakeDevice(adresse)
+    def geraet(self, adresse, kritisch, klasse=FakeDevice):
+        dev = klasse(adresse)
         dev.kritisch = kritisch
         dev._state = devicestate.Ready(dev)
         dev.protocol = FakeProtocol(dev, self.clock)
@@ -139,19 +142,18 @@ class UnkritischesGeraetFaelltAusTests(_Basis):
         self.advance(70)
         self.assertIs(exp.state, experimentstates.Finished)
 
-    def test_wiederverbundenes_geraet_wird_nicht_mehr_abgewartet(self):
+    def test_geraet_bleibt_bis_zum_ende_weg(self):
         exp = self.lauf()
-        lost_connection(self.gc_)
-        self.gc_.protocol = FakeProtocol(self.gc_, self.clock)
-        self.gc_.stateobject = devicestate.Initializing(self.gc_)     # wie nach connection_done
-        self.gc_.state = devicestate.Ready
+        lost_connection(self.gc_)                                     # keine Wiederverbindung (connect haengt)
         self.advance(70)
         self.assertIs(exp.state, experimentstates.Finished)
+        self.assertEqual(list(exp.ausgefallen.values()), ["gc"])
 
     def test_befehl_an_ausgefallenes_geraet_wird_uebersprungen(self):
         """Geraet ist schon vor dem Start im Error-Zustand (kein Update im Lauf): seine Befehle werden
         uebersprungen, der Rest laeuft."""
         self.gc_.state = devicestate.Error
+        self.gc_.protocol.answers = False                             # bleibt stumm, kommt nicht zurueck
         exp = self.lauf()
         self.assertIs(exp.state, experimentstates.Running)
         self.assertEqual(list(exp.ausgefallen.values()), ["gc"])
@@ -221,3 +223,204 @@ class NurUnkritischeGeraeteTests(_Basis):
         self.advance(70)
         self.assertIs(haupt.state, experimentstates.Finished)
         self.assertEqual(self.ergebnis, [experimentstates.Finished])
+
+
+class MessGeraet(FakeDevice):
+    """Nicht kritisches Geraet mit den drei Befehlsarten: einmalig (nullen), Sollwert, Messung ueber eine Dauer."""
+    NICHT_WIEDERHOLEN = ("nullen",)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.aufrufe = []
+
+    def nullen(self):
+        self.aufrufe.append("nullen")
+        return self.write("READ")
+
+    def sollwert(self, wert):
+        self.aufrufe.append(("sollwert", wert))
+        return self.write("READ")
+
+    def messen(self, minutes):
+        self.aufrufe.append(("messen", round(float(minutes), 2)))
+        return self.busy(TimeCondition("Messung", 60 * float(minutes)))
+
+
+class WiederHochfahrenTests(_Basis):
+    """15.12.2026: nicht kritische Geraete fahren nach einem Ausfall selbst wieder hoch (devicestate.Error)."""
+
+    def stumm(self, dev):
+        """Geraet antwortet nicht mehr (Verbindung steht): der naechste Befehl laeuft in Timeouts -> Error."""
+        dev.protocol.answers = False
+        dev.write("READ").deferred_result.addErrback(lambda f: None)
+        self.advance(60)
+        self.assertIs(dev.state, devicestate.Error)
+
+    def test_unkritisches_geraet_faehrt_wieder_hoch(self):
+        self.stumm(self.gc_)
+        self.gc_.protocol.answers = True
+        vorher = len(self.gc_.protocol.writes)
+        self.advance(400)
+        self.assertIs(self.gc_.state, devicestate.Ready)
+        self.assertIn(OFF, self.gc_.protocol.writes[vorher:], "initial_commands muessen gelaufen sein")
+        self.gc_.write("READ")                                         # und es nimmt wieder Befehle an
+        self.advance(1)
+        self.assertIs(self.gc_.state, devicestate.Ready)
+
+    def test_abstand_waechst_solange_das_geraet_stumm_bleibt(self):
+        self.gc_._wiederbelebungen = 0
+        self.stumm(self.gc_)
+        self.advance(900)
+        self.assertIs(self.gc_.state, devicestate.Error)
+        self.assertGreaterEqual(self.gc_._wiederbelebungen, 3)
+        self.assertLessEqual(self.gc_._wiederbelebungen, 8, "kein Dauerfeuer: Abstand verdoppelt sich bis 300 s")
+        self.assertEqual(self.gc_.naechste_wiederbelebung_s(), min(15 * 2 ** self.gc_._wiederbelebungen, 300))
+        self.gc_.protocol.answers = True
+        self.advance(400)
+        self.assertIs(self.gc_.state, devicestate.Ready)
+
+    def test_kritisches_geraet_bleibt_im_error(self):
+        self.stumm(self.pump)
+        self.pump.protocol.answers = True
+        self.advance(900)
+        self.assertIs(self.pump.state, devicestate.Error)
+
+
+class WiederaufnahmeTests(_Basis):
+    """15.12.2026: das wieder erreichbare Geraet wird im laufenden Versuch wieder benutzt."""
+
+    def setUp(self):
+        super().setUp()
+        self.mess = self.geraet("127.0.0.1:3", kritisch=False, klasse=MessGeraet)
+        self.mess.conditionhandler = self.setup.conditionhandler
+        self.setup.conditionhandler.add_observable(self.mess)
+
+    def lauf(self, pump_s=600, mess_min=5):
+        exp = self.experiment([(self.mess.nullen, [], {}), (self.mess.sollwert, [], {"wert": 20}),
+                               (self.mess.messen, [], {"minutes": str(mess_min)}),
+                               (self.pump.busy, [TimeCondition("Pumpe", pump_s)], {})],
+                              devices={"pump": self.pump, "mess": self.mess})
+        self.starten(exp)
+        return exp
+
+    def test_befehle_werden_wiederholt_zeit_gekuerzt_einmaliges_nicht(self):
+        exp = self.lauf()
+        self.advance(60)
+        self.assertEqual(self.mess.aufrufe, ["nullen", ("sollwert", 20), ("messen", 5.0)])
+        lost_connection(self.mess)
+        self.assertIs(exp.state, experimentstates.Running)
+        self.advance(60)
+        self.mess.connection_done(FakeProtocol(self.mess, self.clock))     # Wiederverbindung nach 1 min Ausfall
+        self.advance(5)
+        self.assertEqual([a if isinstance(a, str) else a[0] for a in self.mess.aufrufe[3:]], ["sollwert", "messen"],
+                         "Sollwert wieder gesetzt, Messung neu gestartet, Zaehler nicht noch einmal genullt")
+        self.assertLess(abs(self.mess.aufrufe[-1][1] - 3.0), 0.05, "Messung nur noch ueber die Restzeit")
+        self.assertEqual(exp.ausgefallen, {})
+        self.assertIs(self.mess.state, devicestate.Busy)
+        self.advance(180)
+        self.assertIs(self.mess.state, devicestate.Waiting, "das Geraet wird am Ende wieder abgewartet")
+        self.assertIs(exp.state, experimentstates.Running)
+        self.advance(300)
+        self.assertIs(exp.state, experimentstates.Finished)
+        lauf = json.loads((exp.log_path / "lauf.json").read_text())
+        self.assertEqual(len(lauf["ausfaelle"]), 1)
+        self.assertLess(abs(lauf["ausfaelle"][0]["wieder_da"] - lauf["ausfaelle"][0]["zeit"] - 60), 2)
+
+    def test_versuch_wartet_am_ende_auf_das_wieder_aufgenommene_geraet(self):
+        """Pumpe ist nach 2 min fertig, die Messung dauert 5 min: nach Ausfall und Rueckkehr endet der Versuch
+        wie ohne Ausfall nach 5 min - nicht frueher (Messung abgeschnitten) und nicht spaeter."""
+        exp = self.lauf(pump_s=120, mess_min=5)
+        self.advance(30)
+        lost_connection(self.mess)
+        self.advance(30)
+        self.mess.connection_done(FakeProtocol(self.mess, self.clock))
+        self.advance(200)                                             # t = 260 s: Pumpe fertig, Messung laeuft
+        self.assertIs(exp.state, experimentstates.Running)
+        self.advance(45)                                              # t = 305 s
+        self.assertIs(exp.state, experimentstates.Finished)
+
+    def test_rueckkehr_nach_abgelaufener_zeit_haelt_das_ende_nicht_auf(self):
+        """Das Geraet kommt zurueck, als seine Messzeit schon um ist: der Befehl entfaellt, der Versuch endet
+        mit der Pumpe."""
+        exp = self.lauf(pump_s=120, mess_min=1)
+        self.advance(10)
+        lost_connection(self.mess)
+        self.advance(80)
+        self.mess.connection_done(FakeProtocol(self.mess, self.clock))
+        self.advance(5)
+        self.assertEqual(len([a for a in self.mess.aufrufe if a[0] == "messen"]), 1)
+        self.assertEqual(exp.ausgefallen, {})
+        self.advance(30)
+        self.assertIs(exp.state, experimentstates.Finished)
+
+    def test_zweiter_ausfall_und_zweite_rueckkehr(self):
+        exp = self.lauf()
+        for _ in range(2):
+            self.advance(30)
+            lost_connection(self.mess)
+            self.advance(30)
+            self.mess.connection_done(FakeProtocol(self.mess, self.clock))
+            self.advance(5)
+        self.assertEqual([a for a in self.mess.aufrufe if a == "nullen"], ["nullen"])
+        self.assertEqual(len([a for a in self.mess.aufrufe if a[0] == "messen"]), 3)
+        self.assertEqual(len(exp.ausfaelle), 2)
+        self.assertTrue(all("wieder_da" in a for a in exp.ausfaelle))
+        self.advance(600)
+        self.assertIs(exp.state, experimentstates.Finished)
+
+    def test_rueckkehr_nach_timeouts_ohne_verbindungsverlust(self):
+        """Der Laborfall microGC: Verbindung steht, das Geraet antwortet eine Weile nicht."""
+        exp = self.lauf()
+        self.advance(10)
+        self.mess.protocol.answers = False
+        self.mess.state = devicestate.Error                                # Befehl endgueltig unbeantwortet
+        self.assertEqual(list(exp.ausgefallen.values()), ["mess"])
+        self.advance(40)
+        self.assertIs(self.mess.state, devicestate.Error)
+        self.mess.protocol.answers = True
+        self.advance(120)
+        self.assertEqual(exp.ausgefallen, {})
+        self.assertEqual(self.mess.aufrufe[-1][0], "messen")
+        self.advance(600)
+        self.assertIs(exp.state, experimentstates.Finished)
+
+    def test_nach_dem_versuchsende_passiert_nichts_mehr(self):
+        exp = self.lauf(pump_s=60, mess_min=1)
+        lost_connection(self.mess)
+        self.advance(70)
+        self.assertIs(exp.state, experimentstates.Finished)
+        n = len(self.mess.aufrufe)
+        self.mess.connection_done(FakeProtocol(self.mess, self.clock))
+        self.advance(10)
+        self.assertEqual(len(self.mess.aufrufe), n)
+
+
+class WiederaufnahmeRegelTests(unittest.TestCase):
+    """Was je Befehl wiederholt wird (device.wiederaufnahme)."""
+
+    def test_vorgabe(self):
+        dev = MessGeraet("127.0.0.1:9")
+        self.assertIsNone(dev.wiederaufnahme("nullen", [], {}, 10))
+        self.assertEqual(dev.wiederaufnahme("sollwert", [], {"wert": 20}, 10), ([], {"wert": 20}))
+        self.assertEqual(dev.wiederaufnahme("messen", [], {"minutes": "5"}, 120), ([], {"minutes": 3.0}))
+        self.assertIsNone(dev.wiederaufnahme("messen", [], {"minutes": 5}, 300))
+        self.assertEqual(dev.wiederaufnahme("x", [1], {"minutes": "0;10"}, 60), ([1], {"minutes": "0;10"}))
+
+    def test_bronkhorst_nullt_den_zaehler_nicht_noch_einmal(self):
+        mfc = importlib.import_module("backend.drivers.bronkhorst_mfc").Device
+        self.assertIn("reset_counter", mfc.NICHT_WIEDERHOLEN)
+        for befehl in ("set_setpoint", "start_measuring", "measure_for_minutes", "open_valve"):
+            self.assertNotIn(befehl, mfc.NICHT_WIEDERHOLEN)
+
+    def test_microgc_messplan_wird_fortgesetzt(self):
+        gc_modul = importlib.import_module("backend.drivers.inficon_microgc_fusion")
+        w = gc_modul.Device.wiederaufnahme
+        plan = {"method_name": "M", "prefix": "V1", "minutes": "0;10;20;30", "until_minutes": "40", "tags": "Kolbe",
+                "final_run": True}
+        args, kwargs = w(SimpleNamespace(), "run_schedule_named", [], plan, 15 * 60)
+        self.assertEqual(kwargs["elapsed_s"], 900.0)
+        self.assertEqual(kwargs["minutes"], "0;10;20;30", "Zeitpunkte bleiben - der Plan kuerzt selbst")
+        self.assertIsNone(w(SimpleNamespace(), "run_schedule_named", [], {**plan, "final_run": False, "until_minutes": None}, 31 * 60))
+        self.assertIsNotNone(w(SimpleNamespace(), "run_schedule_named", [], plan, 45 * 60), "Abschlussmessung steht noch aus")
+        schedule = gc_modul._Schedule("V1", [], [20, 30], 5, "", until_minutes=40, final_run=True, elapsed_s=900)
+        self.assertLess(abs(time.time() - schedule.t0 - 900), 2)

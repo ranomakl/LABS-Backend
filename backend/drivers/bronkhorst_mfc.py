@@ -161,6 +161,10 @@ class Device(BaseDevice, SinglechannelBaseDevice):
         length = f"{len(body) // 2:02X}"
         return f":{length}{body}"
 
+    # 15.12.2026: nach einem Ausfall im Lauf den Zaehler NICHT noch einmal nullen - das bis dahin gezaehlte
+    # Gasvolumen steht im Geraet und soll erhalten bleiben (Experiment._wiederaufnehmen).
+    NICHT_WIEDERHOLEN = ("reset_counter",)
+
     def initial_commands(self):
         # GASZAEHLER-BETRIEB (s. Punkt 6 oben): Ventil beim Verbinden ganz oeffnen und den Setpoint
         # zur Kontrolle zuruecklesen (Observable 'setpoint'). Der Setpoint ist im Geraet gespeichert

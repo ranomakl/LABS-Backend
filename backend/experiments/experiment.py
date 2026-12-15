@@ -8,7 +8,7 @@ import sys
 import time
 
 from twisted.logger import FilteringLogObserver, LogLevelFilterPredicate, LogLevel, jsonFileLogObserver, globalLogPublisher, Logger, textFileLogObserver
-from twisted.internet import defer
+from twisted.internet import defer, reactor
 from twisted.internet.task import LoopingCall
 import os
 
@@ -20,6 +20,8 @@ from .aufzeichnung import Aufzeichnung
 
 
 class Experiment(StateMachineMixIn, BaseObservable, IObserver):
+    callLater = reactor.callLater   # Klassenattribut, damit Tests eine task.Clock einsetzen koennen
+
     def __init__(self, factory, commands: list[tuple[Callable, list, dict]], experiment_id: str, devices_and_channels: dict, parameters: dict, stopconditions: list, log_name: str, subexperiments: list,
                  observed_only_devices: Optional[dict] = None):
         self.id = experiment_id
@@ -57,6 +59,8 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
         self.ausfaelle = []
         self._ende = None           # Deferred "alle Geraete beim letzten Befehl", s. _run_command
         self._ende_offen = set()
+        self._ende_condition = None
+        self._wiederaufnahme_geplant = set()
         self.commands = commands
         self.subexperiments = subexperiments
         self.command_index = 0
@@ -225,6 +229,50 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
                       "Pumpen und Stromquellen) - der Versuch laeuft OHNE dieses Geraet weiter; seine restlichen "
                       "Befehle und Messwerte dieses Laufs entfallen.", name=name, zustand=zustand)
 
+    def _wiederaufnehmen(self, device):
+        """15.12.2026 (Vorgabe): Ein nicht kritisches Geraet, das im Lauf ausgefallen war, ist wieder Ready
+        (Wiederverbindung oder devicestate.Error._recover). Es wird wieder benutzt: seine bisherigen Befehle
+        dieses Versuchs laufen noch einmal in derselben Reihenfolge (Sollwerte, Messung starten, Messplan ...),
+        angepasst durch device.wiederaufnahme() - Zeiten um die vergangene Zeit gekuerzt, Einmaliges wie das
+        Nullen eines Zaehlers ausgelassen. Danach zaehlt das Geraet wieder ganz normal mit, auch am Laufende."""
+        self._wiederaufnahme_geplant.discard(device)
+        if device not in self.ausgefallen or not isinstance(self.stateobject, Running):
+            return
+        if getattr(device, "state", None) is not devicestate.Ready:
+            return      # inzwischen wieder ausgefallen oder noch nicht so weit - das naechste Ready meldet sich
+        name = self.ausgefallen.pop(device)
+        jetzt = time.time()
+        for eintrag in reversed(self.ausfaelle):
+            if eintrag["geraet"] == name and "wieder_da" not in eintrag:
+                eintrag["wieder_da"] = jetzt
+                break
+        elapsed = jetzt - (self.starting_time or jetzt)
+        befehle = [command for command in self.commands[:self.command_index]
+                   if isinstance(command, tuple) and getattr(command[0], "__self__", None) is device]
+        self.log.warn("GERAET WIEDER DA: {name} antwortet wieder und wird weiter benutzt - {n} Befehl(e) dieses "
+                      "Versuchs werden wiederholt ({t:.1f} min nach dem Start).", name=name, n=len(befehle),
+                      t=elapsed / 60.0)
+        anpassen = getattr(device, "wiederaufnahme", None)
+        for function, args, kwargs in befehle:
+            befehl = getattr(function, "__name__", str(function))
+            try:
+                angepasst = anpassen(befehl, args, kwargs, elapsed) if anpassen else (args, kwargs)
+                if angepasst is None:
+                    self.log.info("Wiederaufnahme {name}: {befehl} entfaellt (einmalig oder Zeit schon um).",
+                                  name=name, befehl=befehl)
+                    continue
+                function(*angepasst[0], **angepasst[1])
+            except Exception as error:  # noqa: BLE001
+                self.log.warn("Wiederaufnahme {name}: {befehl} gescheitert: {error}", name=name, befehl=befehl,
+                              error=error)
+                if self._ist_ausgefallen(device):
+                    return      # schon wieder weg - der naechste Versuch kommt mit dem naechsten Ready
+        if self._ende is not None and not self._ende.called:
+            # Der Versuch wartet schon auf sein Ende: das Geraet bekommt seinen Wartebefehl neu und wird wieder
+            # abgewartet (z.B. die GC-Abschlussmessung).
+            self._ende_offen.add(device)
+            device.wait(self._ende_condition).deferred_result.addBoth(self._ende_erreicht, device)
+
     def _ende_erreicht(self, result, device):
         self._ende_offen.discard(device)
         self._ende_pruefen()
@@ -283,6 +331,7 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
             # (_ende_pruefen). Vorher DeferredList ueber alle: der Wartebefehl eines ausgefallenen Geraets wird
             # mit dessen Befehlsschlange verworfen und meldet sich nie - der Versuch hing dann fuer immer.
             experiment_done = self._ende = defer.Deferred()
+            self._ende_condition = condition
             self._ende_offen = set()
             for device in list(self.devices_and_channels.values()):
                 if self._ist_ausgefallen(device):
@@ -323,6 +372,13 @@ class Experiment(StateMachineMixIn, BaseObservable, IObserver):
         # 11.12.2026 (Vorgabe): nur KRITISCHE Geraete (Pumpen, Stromquellen; device.kritisch) beenden den
         # Versuch. Faellt ein anderes Geraet aus (microGC, Bronkhorst, Liquiline ...), laeuft der Versuch ohne
         # es weiter: Warnung im Log, Eintrag `ausfaelle` in lauf.json, am Ende wird es nicht mehr abgewartet.
+        if (observable_key == "state" and updated_value == "Ready" and observable in self.ausgefallen
+                and observable not in self._wiederaufnahme_geplant and isinstance(self.stateobject, Running)):
+            # ausgefallenes, nicht kritisches Geraet ist wieder da -> wieder benutzen. Nicht mitten in der
+            # Zustandsmeldung des Geraets Befehle schicken, sondern im naechsten Reaktor-Durchlauf.
+            self._wiederaufnahme_geplant.add(observable)
+            self.callLater(0, self._wiederaufnehmen, observable)
+            return
         if observable_key == "state" and updated_value in ("Error", "Shutdown"):
             if getattr(observable, "kritisch", True):
                 self.state = Failed
