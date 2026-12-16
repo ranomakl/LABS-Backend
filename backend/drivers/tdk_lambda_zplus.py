@@ -273,12 +273,22 @@ class Device(BaseDevice, SinglechannelBaseDevice):
             self._current_measuring = None
             self._voltage_measuring = None
 
-    def output_constant_current(self, current, max_voltage="MAX", amount_of_charge=None):
+    def output_constant_current(self, current, max_voltage="MAX", amount_of_charge=None, minutes=None):
         self.write("SET_CURRENT", command_values={"value": current})
         self.write("SET_VOLTAGE", command_values={"value": max_voltage})
 
         deferred_result = self.write("SET_OUTPUT", command_values={"value": 1}).deferred_result
-        
+
+        # minutes (15.12.2026, wie joyit_dpm86 seit 08.10.): Ausgang nach dieser Zeit selbst abschalten; das Geraet
+        # ist solange Busy. Gebraucht von elektrolyse / gesamtversuch an Messstand II - dort ist dieses Netzteil
+        # nur im Dummy-Betrieb eingetragen (config.messstand2.dummy.yml), das echte ist ein Joy-IT.
+        if minutes is not None and float(minutes) > 0:
+            from backend.conditions.conditions import TimeCondition
+            self.start_measuring_output()
+            self.busy(TimeCondition("Elektrolysezeit abgelaufen", 60 * float(minutes)))
+            self.stop_current()
+            return deferred_result
+
         if amount_of_charge:
             def get_time_passed(results):
                 try:

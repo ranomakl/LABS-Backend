@@ -1,0 +1,102 @@
+# -*- test-case-name: backend.test.test_gesamtversuch -*-
+"""Gesamtversuch Einkammer an Messstand II (Vorgabe 15.12.2026, docs/gesamtversuch_15-12-2026.md): Routinen
+gv_gas_spuelung, gv_elektrolyse_gc und gesamtversuch_1k in config.messstand2.yml und config.messstand2.dummy.yml.
+Prueft ohne Geraete:
+- Reihenfolge der Schritte und dass jede Unterroutine genau ihre Parameter bekommt und VOR der Kette steht,
+- jeder {Platzhalter} ist ein Parameter, jeder Parameter wird benutzt,
+- die Kettenbausteine sind kettentauglich: die WT600 stoppt mit run_and_stop (nicht run_for_minutes), der
+  Gashandler geht nach dem Spuelen selbst auf A, das Netzteil bekommt seine Zeit mit (schaltet selbst ab),
+- die Bausteine entsprechen sonst den Einzelroutinen gas_spuelung / elektrolyse_gc.
+Lauf: python -m twisted.trial backend.test.test_gesamtversuch"""
+import importlib
+import inspect
+import re
+from pathlib import Path
+
+import yaml
+from twisted.trial import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIGS = ("config.messstand2.yml", "config.messstand2.dummy.yml")
+ROUTINEN = ("gv_gas_spuelung", "gv_elektrolyse_gc", "gesamtversuch_1k")
+KETTE = ["ansatz_neu", "gv_gas_spuelung", "gas_messweg", "gv_elektrolyse_gc", "posthandling"]
+
+
+def _config(name):
+    return yaml.safe_load((ROOT / name).read_text(encoding="utf-8"))
+
+
+def _platzhalter(wert):
+    return re.findall(r"\{(\w+)\}", str(wert))
+
+
+class GesamtversuchConfigTests(unittest.TestCase):
+    def test_beide_configs_gleich(self):
+        real, dummy = (_config(name)["experiments"] for name in CONFIGS)
+        for name in ROUTINEN:
+            self.assertEqual(real[name], dummy[name], name)
+
+    def test_kette(self):
+        for config_name in CONFIGS:
+            experiments = _config(config_name)["experiments"]
+            reihenfolge = list(experiments)
+            routine = experiments["gesamtversuch_1k"]
+            parameter = set(routine["parameters"])
+            self.assertEqual([command[0] for command in routine["commands"]], KETTE)
+            benutzt = set()
+            for unterroutine, kwargs in routine["commands"]:
+                self.assertLess(reihenfolge.index(unterroutine), reihenfolge.index("gesamtversuch_1k"),
+                                f"{unterroutine} muss in der Datei vor gesamtversuch_1k stehen")
+                self.assertEqual(set(kwargs), set(experiments[unterroutine]["parameters"] or {}),
+                                 f"gesamtversuch_1k -> {unterroutine}: Parameter passen nicht")
+                for wert in kwargs.values():
+                    for platzhalter in _platzhalter(wert):
+                        self.assertIn(platzhalter, parameter)
+                        benutzt.add(platzhalter)
+            self.assertEqual(benutzt, parameter, "jeder Parameter der Kette muss in einem Schritt ankommen")
+
+    def test_eine_flussrate_fuer_spuelung_elektrolyse_und_posthandling(self):
+        schritte = dict((name, kwargs) for name, kwargs in _config(CONFIGS[0])["experiments"]["gesamtversuch_1k"]["commands"])
+        for name in ("gv_gas_spuelung", "gv_elektrolyse_gc", "posthandling"):
+            self.assertEqual(schritte[name]["rate"], "{rate}", name)
+
+    def test_bausteine_sind_kettentauglich(self):
+        config = _config(CONFIGS[0])
+        experiments, devices = config["experiments"], config["devices"]
+        for name in ("gv_gas_spuelung", "gv_elektrolyse_gc"):
+            commands = experiments[name]["commands"]
+            for device, method, args, kwargs in commands:
+                driver = importlib.import_module(f"backend.drivers.{devices[device]['driver']}").Device
+                self.assertTrue(callable(getattr(driver, method, None)), f"{name}: {device}.{method}")
+                for wert in list(args) + list(kwargs.values()):
+                    for platzhalter in _platzhalter(wert):
+                        self.assertIn(platzhalter, experiments[name]["parameters"])
+            pumpe = [c for c in commands if c[0] == "anolyte_pump"]
+            self.assertEqual([c[1] for c in pumpe], ["run_and_stop"],
+                             f"{name}: in einer Kette muss der Pumpenstopp ein normaler Befehl sein")
+        spuelung = experiments["gv_gas_spuelung"]["commands"]
+        self.assertEqual(spuelung[:2], [["gashandler", "hold_position", [], {"position": "B", "minutes": "{minutes}"}],
+                                        ["gashandler", "set_position", [], {"position": "A"}]])
+        netzteil = [c for c in experiments["gv_elektrolyse_gc"]["commands"] if c[0] == "psu1"]
+        self.assertEqual(len(netzteil), 1)
+        self.assertEqual(netzteil[0][1], "output_constant_current")
+        self.assertEqual(netzteil[0][3]["minutes"], "{minutes}", "ohne Zeit bliebe das Netzteil nach der Elektrolyse an")
+
+    def test_netzteiltreiber_schalten_mit_zeit_selbst_ab(self):
+        for config_name in CONFIGS:
+            driver = _config(config_name)["devices"]["psu1"]["driver"]
+            methode = importlib.import_module(f"backend.drivers.{driver}").Device.output_constant_current
+            self.assertIn("minutes", inspect.signature(methode).parameters, driver)
+            quelle = inspect.getsource(methode)
+            self.assertIn("stop_current", quelle, driver)
+
+    def test_bausteine_entsprechen_den_einzelroutinen(self):
+        experiments = _config(CONFIGS[0])["experiments"]
+
+        def ohne_pumpe_und_ruecksteller(commands):
+            return [c for c in commands if c[0] != "anolyte_pump" and c != ["gashandler", "set_position", [], {"position": "A"}]]
+        for baustein, original in (("gv_gas_spuelung", "gas_spuelung"), ("gv_elektrolyse_gc", "elektrolyse_gc")):
+            self.assertEqual(experiments[baustein]["parameters"], experiments[original]["parameters"])
+            self.assertEqual(experiments[baustein]["observables"], experiments[original]["observables"])
+            self.assertEqual(ohne_pumpe_und_ruecksteller(experiments[baustein]["commands"]),
+                             ohne_pumpe_und_ruecksteller(experiments[original]["commands"]))

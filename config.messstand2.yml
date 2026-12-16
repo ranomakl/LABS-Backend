@@ -860,3 +860,127 @@ experiments:
       - [post_ventil, { position: A }]
       - [post_reaktor_leeren, { minutes: "{leeren_wasser_2}" }]
       - [post_n2_spuelung, { gasrate: 20, minutes: "{n2_minuten}" }]
+
+  # ===========================================================================================
+  # GESAMTVERSUCH Einkammer (Vorgabe 15.12.2026): der ganze Versuch in EINER Routine
+  #     Ansatz mit pH-Regelung -> Gas-Spuelung -> Wege auf Messung -> Elektrolyse mit microGC -> Post-Handling
+  # Die Schritte sind Unterroutinen und laufen nacheinander; jeder beginnt erst, wenn der vorige fertig ist.
+  # Unterroutinen stellen die Geraete am Ende NICHT in den sicheren Zustand (das macht erst das Ende des ganzen
+  # Versuchs) - deshalb die zwei Bausteine gv_... unten: wie gas_spuelung / elektrolyse_gc, aber die WT600 stoppt
+  # mit run_and_stop als normalem Befehl (der Stopp ist bestaetigt, bevor der naechste Schritt die Pumpe wieder
+  # anfasst, s. posthandling) und der Gashandler geht nach dem Spuelen selbst auf A. Das Netzteil schaltet nach
+  # `minutes` selbst ab (output_constant_current mit minutes), der Bronkhorst beendet seinen Zaehlschritt selbst.
+  # Die Einzelroutinen bleiben unveraendert - zum Testen einzelner Schritte und zum Weitermachen nach einem Abbruch.
+  # Bricht ein Schritt ab (Pumpe oder Netzteil faellt aus), bricht der ganze Versuch ab und ALLE Geraete werden
+  # abgeschaltet. Faellt ein anderes Geraet aus, laeuft der Versuch weiter (docs/kritische_geraete_11-12-2026.md).
+  # Beschreibung, Parameter und Dummy-Lauf: docs/gesamtversuch_15-12-2026.md.
+  gv_gas_spuelung:
+    conditions:
+    stopconditions:
+    parameters:
+      gasrate: [float, mL/min]
+      minutes: [float, min]
+      rate: [float, mL/min]
+    observables:
+      - [gashandler, position, str, ""]
+      - [anolyte_pump, speed_rpm, int, rpm]
+      - [anolyte_pump, flow_ml_min, float, mL/min]
+      - [mfc2, flow, float, mL/min]
+      - [mfc2, counter, float, mLn]
+      - [mfc2, setpoint, float, mL/min]
+    commands:
+      - [gashandler, hold_position, [], { position: B, minutes: "{minutes}" }]
+      - [gashandler, set_position, [], { position: A }]
+      - [anolyte_pump, run_and_stop, [], { rate: "{rate}", minutes: "{minutes}" }]
+      - [mfc2, reset_counter, [], {}]
+      - [mfc2, set_setpoint, [], { flow_ml_min: "{gasrate}" }]
+      - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
+
+  gv_elektrolyse_gc:
+    conditions:
+    stopconditions:
+    parameters:
+      versuch: [str, ""]
+      gc_minutes: [str, ""]
+      current: [float, A]
+      max_voltage: [float, V]
+      minutes: [float, min]
+      rate: [float, mL/min]
+    observables:
+      - [psu1, current, float, A]
+      - [psu1, voltage, float, V]
+      - [psu1, amount_of_charge, float, C]
+      - [mfc2, flow, float, mL/min]
+      - [mfc2, counter, float, mLn]
+      - [mfc2, setpoint, float, mL/min]
+      - [gashandler, position, str, ""]
+      - [anolyte_pump, speed_rpm, int, rpm]
+      - [anolyte_pump, flow_ml_min, float, mL/min]
+      - [liquiline, ph_value, float, pH]
+      - [liquiline, ph_status, str, ""]
+      - [microgc, gc_schedule, str, ""]
+      - [microgc, gc_runs_done, int, ""]
+      - [microgc, gc_run_name, str, ""]
+      - [microgc, gc_H2, float, "%"]
+      - [microgc, gc_O2, float, "%"]
+      - [microgc, gc_N2, float, "%"]
+      - [microgc, gc_CO2, float, "%"]
+      - [microgc, gc_Ethylene, float, "%"]
+      - [microgc, gc_Ethane, float, "%"]
+      - [microgc, gc_1_Penten, float, "%"]
+      - [microgc, gc_n_Pentan, float, "%"]
+      - [microgc, gc_n_Hexane, float, "%"]
+      - [microgc, gc_n_Heptane, float, "%"]
+    commands:
+      - [liquiline, start_measuring, [], { interval: 2.0 }]
+      - [gashandler, set_position, [], { position: A }]
+      - [mfc2, reset_counter, [], {}]
+      - [mfc2, open_valve, [], {}]
+      - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
+      - [anolyte_pump, run_and_stop, [], { rate: "{rate}", minutes: "{minutes}" }]
+      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
+      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
+
+  # Parameter in der Reihenfolge des Ablaufs. `rate` ist die Flussrate der WT600 fuer Spuelung, Elektrolyse UND
+  # Post-Handling ("Flussrate wie waehrend Experiment"). Ansatz wie ansatz_neu (Carbonsaeure -> Leitsalz -> Wasser
+  # -> NaOH -> pH-Regelung -> Auffuellen, Mindestfuellstand 50 %), Spuelung wie gas_spuelung, Elektrolyse wie
+  # elektrolyse_gc (gc_minutes: 0 = durchgehend, N = alle N Minuten, "0;10;20" = Plan), Post-Handling wie
+  # posthandling (Cyclohexan an Port 16, letztes Waschwasser in den Waste, N2 mit 20 mL/min).
+  gesamtversuch_1k:
+    conditions:
+    stopconditions:
+    parameters:
+      versuch: [str, ""]
+      vol_carbonsaeure: [float, mL]
+      vol_leitsalz: [float, mL]
+      vol_wasser: [float, mL]
+      vol_naoh: [float, mL]
+      ziel_ph: [float, pH]
+      toleranz: [float, pH]
+      vol_gross: [float, mL]
+      vol_klein: [float, mL]
+      wartezeit_ph_messung: [float, s]
+      zielvolumen: [float, mL]
+      pause_zugabe: [float, s]
+      rate: [float, mL/min]
+      spuel_gasrate: [float, mL/min]
+      spuel_minuten: [float, min]
+      current: [float, A]
+      max_voltage: [float, V]
+      minutes: [float, min]
+      gc_minutes: [str, ""]
+      vol_cyclohexan: [float, mL]
+      vol_wasser_1: [float, mL]
+      vol_wasser_2: [float, mL]
+      leeren_start: [float, min]
+      leeren_cyclohexan: [float, min]
+      leeren_wasser_1: [float, min]
+      leeren_wasser_2: [float, min]
+      n2_minuten: [float, min]
+    observables:
+    commands:
+      - [ansatz_neu, { vol_carbonsaeure: "{vol_carbonsaeure}", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", toleranz: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wartezeit_ph_messung: "{wartezeit_ph_messung}", zielvolumen: "{zielvolumen}", pause_zugabe: "{pause_zugabe}" }]
+      - [gv_gas_spuelung, { gasrate: "{spuel_gasrate}", minutes: "{spuel_minuten}", rate: "{rate}" }]
+      - [gas_messweg, {}]
+      - [gv_elektrolyse_gc, { versuch: "{versuch}", gc_minutes: "{gc_minutes}", current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}", rate: "{rate}" }]
+      - [posthandling, { rate: "{rate}", vol_cyclohexan: "{vol_cyclohexan}", vol_wasser_1: "{vol_wasser_1}", vol_wasser_2: "{vol_wasser_2}", leeren_start: "{leeren_start}", leeren_cyclohexan: "{leeren_cyclohexan}", leeren_wasser_1: "{leeren_wasser_1}", leeren_wasser_2: "{leeren_wasser_2}", n2_minuten: "{n2_minuten}" }]
