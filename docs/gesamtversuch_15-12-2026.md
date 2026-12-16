@@ -11,7 +11,7 @@ Fuenf Schritte nacheinander, jeder beginnt erst, wenn der vorige fertig ist:
 
 | Nr. | Schritt | Unterroutine | was passiert |
 |---|---|---|---|
-| 1 | Ansatz | `ansatz_neu` | Carbonsaeure -> Leitsalz -> Wasser -> NaOH, Mindestfuellstand 50 %, pH-Regelung, Auffuellen |
+| 1 | Ansatz | `ansatz_neu` | Carbonsaeure -> Leitsalz -> Wasser -> NaOH, Mindestfuellstand 60 %, pH-Regelung, Auffuellen |
 | 2 | Gas-Spuelung | `gv_gas_spuelung` | Gashandler auf Spuelweg, Bronkhorst auf `spuel_gasrate`, WT600 waelzt um, `spuel_minuten` lang |
 | 3 | Wege auf Messung | `gas_messweg` | Gashandler auf Messweg, Zaehler auf 0, Bronkhorst ganz auf |
 | 4 | Elektrolyse | `gv_elektrolyse_gc` | Netzteil Konstantstrom, WT600, Gaszaehler, pH, microGC-Messplan mit Abschlussmessung |
