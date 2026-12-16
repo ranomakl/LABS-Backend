@@ -1,5 +1,12 @@
-Frage zur Gesamtroutine an Messstand I (16.12.2026)
-====================================================
+Fragen zu den Gesamtroutinen (16.12.2026)
+==========================================
+
+TEIL A: Messstand I  - Gesamtroutine, Handgriffe zwischen den Schritten (Abschnitte 1-5)
+TEIL B: Messstand II - zwei Versuche nacheinander in zwei Glaeser (Abschnitte 6-9, weiter unten)
+
+
+TEIL A: Gesamtroutine an Messstand I
+====================================
 
 Stand: Die Routine ist NOCH NICHT gebaut. Erst wenn die Frage unten beantwortet ist.
 
@@ -95,3 +102,71 @@ Weitere Punkte, die ich dann noch brauche:
     Kette, oder bleiben sie einzeln?
   - Gas zaehlen nach der Elektrolyse: feste Zeit (zaehl_minuten), oder bis ein Volumen erreicht ist (im Plan
     stehen 150 mLn)?
+
+
+TEIL B: Messstand II - zwei Versuche nacheinander, ohne Mensch dazwischen
+=========================================================================
+
+Stand: Ueberlegung vom 16.12.2026, NICHTS davon ist gebaut. Antworten bitte direkt hier eintragen.
+
+
+6. Die Idee
+-----------
+Am Ende des Versuchs landet das Produkt heute in EINEM Gefaess. Stehen ZWEI Glaeser da und davor ein Ventil,
+koennten zwei Versuche nacheinander laufen - jeder mit eigenen Werten, ohne dass ein Mensch dazwischen etwas
+einstellt oder auf "Weiter" klickt.
+
+
+7. Was es dafuer braucht
+------------------------
+Schon vorhanden:
+  - LABS arbeitet eine Warteschlange ab: zwei Laeufe von gesamtversuch_1k mit je eigenen Werten.
+  - Jeder Lauf hat eigene Versuchsnummer, eigene GC-Laeufe, eigene Messdaten, eigenen Excel-Download.
+  - Bricht Versuch 1 ab (Pumpe oder Netzteil faellt aus, pH-Regelung scheitert), startet Versuch 2 nicht.
+
+Neu:
+  - Hardware: ein 3/2-Wege-Ventil an einem freien Relais, das zwischen Glas 1 und Glas 2 umschaltet (wie das
+    Ventil Waste / Phasentrenner).
+  - Routine: Parameter `glas` (1 oder 2); das Post-Handling stellt das Ventil selbst, bevor es den Reaktor leert.
+  - Kein Klick dazwischen: der Schrittmodus haelt heute nach jedem Lauf an. Ausnahme: folgt auf einen fertigen
+    Gesamtversuch direkt der naechste Gesamtversuch, laeuft LABS ohne Halt weiter. Fuer alle anderen Routinen
+    bleibt der Halt. (Diesen Teil kann ich ohne die Hardware schon bauen und gegen die Dummys testen.)
+
+
+8. Fragen zum Aufbau
+--------------------
+8.1 An welchem Relais (GPIO) haengt das neue Ventil, und welche Stellung fuehrt zu welchem Glas
+    (Relais aus = Glas ?, Relais an = Glas ?)?
+    ANTWORT:
+
+8.2 Wo sitzt das Ventil: hinter dem Phasentrenner oder davor? Ist der Phasentrenner selbst das Gefaess, oder
+    steht das Glas dahinter? (Davon haengt ab, ob ein Ventil reicht oder ob es zwei Phasentrenner braucht.)
+    ANTWORT:
+
+8.3 Reicht das Post-Handling von Versuch 1 (Cyclohexan, zweimal Wasser, Stickstoff) als Reinigung, oder soll
+    zwischen den beiden Versuchen zusaetzlich gespuelt werden? Wenn ja: womit, wie viel, wohin (Waste)?
+    ANTWORT:
+
+
+9. Fachliche Fragen
+-------------------
+9.1 Verschleppung: Im gemeinsamen Schlauch zwischen Reaktor und dem neuen Ventil steht nach Versuch 1 noch
+    Produkt, das sonst in Glas 2 landet. Ist das vertretbar, oder muss der Schlauch vorher in den Waste
+    gespuelt werden?
+    ANTWORT:
+
+9.2 Ist der Reaktor nach dem Post-Handling sauber genug fuer den naechsten Ansatz (Reste von Cyclohexan und
+    Waschwasser landen im zweiten Versuch)?
+    ANTWORT:
+
+9.3 Vorraete fuer zwei Versuche: reichen Carbonsaeure, Leitsalz, NaOH, Saeure und Base der pH-Regelung, Wasser,
+    Cyclohexan - und der Platz im Waste?
+    ANTWORT:
+
+9.4 Halten pH-Elektrode und Zelle zwei Versuche hintereinander ohne Nachsehen aus (Kalibrierung, Belag auf
+    den Elektroden)?
+    ANTWORT:
+
+9.5 Zwei komplette Versuche laufen grob zehn bis zwoelf Stunden ohne Aufsicht. Ist das im Labor so erlaubt
+    (Strom an der Zelle, Wasserstoff, Cyclohexan)?
+    ANTWORT:
