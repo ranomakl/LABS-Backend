@@ -34,9 +34,19 @@ zum Testen einzelner Schritte und zum Weitermachen nach einem Abbruch.
 Excel-Upload (Frontend, versuchsplan_vorlagen/kolbe_flow_v1.yml, Block `gesamtversuch_1k`): ein Plan belegt 11
 der 27 Felder vor - versuch, vol_wasser, vol_carbonsaeure, vol_naoh, ziel_ph, zielvolumen, rate, spuel_minuten,
 current, minutes, gc_minutes. Der Rest steht nicht im Plan und wird als "von Hand eintragen" gemeldet.
-Einen Ergebnis-Download gibt es fuer diese Routine noch nicht: das Zeitraster des Protokollblatts zaehlt ab
-Elektrolysebeginn, der Lauf beginnt aber mit dem Ansatz - dafuer braucht der Download erst den Zeitpunkt
-"Netzteil an" als Nullpunkt.
+Ergebnis-Download (16.12.2026, Frontend, Block `ausgabe/gesamtversuch_1k`): Der Lauf beginnt mit dem Ansatz,
+das Zeitraster des Protokollblatts zaehlt aber ab Elektrolysebeginn. Nullpunkt ist deshalb "Netzteil an"
+(erster Messwert psu1.current > 0,01 A), das Ende "Netzteil aus". Eingetragen werden:
+- Exp_protocol, je Zeitpunkt ab Netzteil an: Gasvolumen seit Netzteil an (mfc2.counter, ohne die Spuelung),
+  pH (liquiline.ph_value), Zellspannung (psu1.voltage). Zeitpunkte nach Netzteil aus bleiben leer.
+- Zeile "After Electrolysis": pH und Spannung am Elektrolyseende (nicht am Ende des Post-Handlings).
+- Zeile "Before": pH direkt vor der Elektrolyse.
+- Exp_preparation: dosiertes NaOH und End-pH aus dem Ansatz (Stand vor der Elektrolyse - das Post-Handling
+  dosiert spaeter Cyclohexan ueber dieselbe Pumpe und beginnt den Zaehler neu).
+- Setup_parameter: Datum des Laufs.
+Leitfaehigkeit und Temperatur bleiben leer (misst die Liquiline an Messstand II nicht), ebenso kumuliertes H2
+(braucht GC-Daten) und das Blatt Exp_postprocessing. War das Netzteil im Lauf nie an (Abbruch im Ansatz),
+bleiben Raster und Vorher-Werte leer und das Protokoll sagt es.
 
 ## 3. Warum zwei eigene Bausteine (gv_...)
 
@@ -74,7 +84,8 @@ Dosier-Setup und kein Post-Handling, also auch keine Gesamtkette.
 ## 6. Stand
 
 Tests: backend/test/test_gesamtversuch.py (6 Tests: Kette, Parameter, kettentaugliche Bausteine, Netzteil
-schaltet selbst ab). Frontend: tests/test_versuchsplan.py (Vorbelegung aus dem Plan).
+schaltet selbst ab). Frontend: tests/test_versuchsplan.py (Vorbelegung aus dem Plan),
+tests/test_versuchsplan_befuellen.py (Download mit Nullpunkt Netzteil an).
 
 Dummy-Lauf gv-test-2 (16.12.2026, config.messstand2.dummy.yml, kurze Zeiten: Spuelung 0,5 min, Elektrolyse
 2 min, GC durchgehend; Cyclohexan-Port 16 fuer den Lauf auf 6 gelegt und vol_leitsalz 0, weil das Dummy-Ventil
