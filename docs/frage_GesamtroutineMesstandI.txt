@@ -1,0 +1,97 @@
+Frage zur Gesamtroutine an Messstand I (16.12.2026)
+====================================================
+
+Stand: Die Routine ist NOCH NICHT gebaut. Erst wenn die Frage unten beantwortet ist.
+
+Antwort bitte direkt in diese Datei schreiben (unter "ANTWORT:").
+
+
+1. Worum es geht
+----------------
+Wunsch (16.12.2026): auch an Messstand I soll der ganze Versuch in EINER Routine laufen, fuer Ein-Kammer und
+fuer Zwei-Kammer.
+
+An Messstand II gibt es das seit dem 15.12.2026 (Routine gesamtversuch_1k, docs/gesamtversuch_15-12-2026.md):
+    Ansatz -> Gas-Spuelung -> Wege auf Messung -> Elektrolyse mit microGC -> Post-Handling
+
+An Messstand I waere es die verkuerzte Form, ohne Ansatz und ohne Post-Handling (dafuer gibt es dort keine
+Geraete):
+    N2-Spuelung -> Elektrolyse mit microGC -> Gas zaehlen
+
+
+2. Was an Messstand I anders ist
+--------------------------------
+Der Ablauf ist derselbe, nur kuerzer. Der Unterschied ist, WER zwischen den Schritten umschaltet.
+
+Messstand II hat dafuer eigene Hardware, die LABS schaltet:
+  - Gashandler-Relais: stellt zwischen Spuelweg und Messweg um.
+  - Bronkhorst als Regler: stellt den Stickstoff auf einen Sollwert (gasrate) und macht danach wieder ganz auf.
+  - Relais fuer Low-Flow-Pumpe und Ventil Waste / Phasentrenner.
+Deshalb wechselt die Kette dort ohne Mensch von der Spuelung in die Elektrolyse.
+
+Messstand I hat in der Config (config.yml) nichts davon:
+  - Pumpen (dosing_pump, anolyte_pump), Netzteile (psu1-3), Liquiline, microGC.
+  - Bronkhorsts (mfc1, mfc3) nur als Gaszaehler: Ventil immer ganz offen, kein Sollwert.
+  - Die drei Relais (ventil_z1-3) schalten nur die Gasstroeme der drei Zellen zum GC.
+  - Fuer den Stickstoff gibt es kein Ventil, das LABS bedienen kann.
+
+In den Docs vom Oktober steht entsprechend, dass an Messstand I von Hand gemacht wird
+(docs/versuch_08-10-2026_fragen_und_schritte.md, "Nicht ueber das Backend"):
+  - N2-Hahn auf / zu (vor und nach der Spuelung),
+  - Gasbeutel auf / zu,
+  - Ansaeuern mit der Spritze (H2SO4) vor dem Gas-Zaehlen nach der Elektrolyse.
+Darum laeuft Messstand I bisher im Schrittmodus: jeder Schritt wird einzeln mit "Start Experiments" gestartet.
+
+
+3. Das Problem
+--------------
+Baue ich die Kette fuer Messstand I genauso wie fuer Messstand II, laeuft sie technisch durch - aber niemand
+schliesst nach der Spuelung den N2-Hahn. Die Elektrolyse wuerde mit Stickstoff im Gasstrom laufen, und der
+Gaszaehler wuerde ihn mitzaehlen. Genauso fehlt vor dem Gas-Zaehlen der Moment zum Ansaeuern.
+
+
+4. Die Frage
+------------
+Wird der Stickstoff an Messstand I heute noch von Hand auf- und zugedreht? Und wird vor dem Gas-Zaehlen noch
+von Hand angesaeuert?
+
+  a) JA, von Hand.
+     Dann braucht die Gesamtroutine Haltepunkte: sie haelt an den Stellen mit Handgriff an, zeigt an, was zu
+     tun ist (z.B. "N2-Hahn schliessen"), und laeuft erst weiter, wenn der Bediener "Weiter" drueckt.
+     Das gibt es in LABS noch nicht (anhalten kann es bisher nur ZWISCHEN zwei Routinen, nicht mittendrin) und
+     muesste im Backend und in der Oberflaeche neu gebaut werden.
+     Alternative ohne Neubau: feste Wartezeit zwischen den Schritten (z.B. 2 min fuer den Handgriff). Wer den
+     Moment verpasst, hat den Versuch verdorben - deshalb nicht meine Empfehlung.
+
+  b) NEIN, das hat sich geaendert.
+     Zum Beispiel: es haengt inzwischen ein Ventil am Stickstoff, oder der Stickstoff darf durchlaufen, oder
+     das Ansaeuern entfaellt. Dann bitte kurz beschreiben, wie es jetzt ist (welches Ventil, an welchem
+     Relais / GPIO). Dann baue ich die Kette ohne Halt.
+
+  c) Keine Kette an Messstand I.
+     Spuelung und Gas-Zaehlen bleiben einzelne, von Hand gestartete Schritte wie bisher, weil dazwischen
+     ohnehin jemand am Aufbau steht.
+
+ANTWORT:
+
+
+5. Was ich bei a) oder b) bauen wuerde
+--------------------------------------
+Zwei Routinen in config.yml, die Einzelroutinen bleiben unveraendert:
+
+  kolbe_gesamt_1k   N2-Spuelung -> Elektrolyse mit GC (wie kolbe_elektrolyse_gc) -> Gas zaehlen mit Pumpe
+  kolbe_gesamt_2k   dasselbe fuer die Zwei-Kammer-Zelle (wie kolbe_elektrolyse_2k: beide Pumpen, mfc1 =
+                    Katholytgas, mfc3 = Anolytgas)
+
+Parameter (Vorschlag): versuch, rate, [rate_anolyte nur 2k], spuel_minuten, current, max_voltage, minutes,
+gc_minutes, zaehl_minuten. Eine Zeit 0 laesst den Schritt aus.
+
+Wie an Messstand II: die Pumpen stoppen in der Kette mit run_and_stop, das Netzteil schaltet nach der
+Elektrolysezeit selbst ab, Abbruch nur bei Ausfall von Pumpe oder Netzteil
+(docs/kritische_geraete_11-12-2026.md). Dazu Excel-Vorbelegung und Ergebnis-Download wie bei gesamtversuch_1k.
+
+Weitere Punkte, die ich dann noch brauche:
+  - Gehoeren "Befuellen / Dichtheit" (Schritt 3 im Laborplan) und "Nachspuelen 10 min" (Schritt 10) mit in die
+    Kette, oder bleiben sie einzeln?
+  - Gas zaehlen nach der Elektrolyse: feste Zeit (zaehl_minuten), oder bis ein Volumen erreicht ist (im Plan
+    stehen 150 mLn)?
