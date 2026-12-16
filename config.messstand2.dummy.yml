@@ -368,7 +368,7 @@ experiments:
   # (dosing: ansatz_ports fuer Leitsalz und Carbonsaeure, dosing: ph_ports fuer NaOH und die Regelung).
   # Ablauf: Leitsalz (Port 7) -> Wasser -> Carbonsaeure (Port 6) -> NaOH (Port 4, starke Base) - feste Zugaben,
   #         Volumen 0 = entfaellt, dazwischen pause_zugabe s -> wartezeit_ph_messung s warten -> pH-Regelung wie
-  #         ph_regelung -> mit Wasser auf zielvolumen auffuellen (0 = nicht auffuellen, keine Grenze), in zehn
+  #         ph_regelung -> mit Wasser auf zielvolumen auffuellen (0 = nicht auffuellen, keine Grenze), in fuenf
   #         Portionen mit pH-Messung und Nachregeln dazwischen (25.11.2026, siehe ph_regelung).
   # vol_naoh = aequimolare Menge 10 M NaOH zur Carbonsaeure, VON HAND gerechnet (Vorgabe: 1 M CA auf 100 mL
   #         Gesamtvolumen -> 10 mL 10 M NaOH).
@@ -477,7 +477,7 @@ experiments:
   # der ersten Dose aus der starken Base bzw. Saeure um weniger als 0,1, kommt einmalig die dreifache Dose
   # (24.11.2026). Nach jeder Dose: Spuelen,
   # wartezeit_ph_messung s warten, wieder messen - bis ziel_ph +- toleranz. Dann mit Wasser auf zielvolumen
-  # auffuellen (0 = nicht auffuellen, keine Grenze) - in zehn Portionen je 10 % der Auffuellmenge, nach jeder
+  # auffuellen (0 = nicht auffuellen, keine Grenze) - in fuenf Portionen je 20 % der Auffuellmenge (seit 16.12.2026, vorher zehn), nach jeder
   # Portion wartezeit_ph_messung s warten und messen; pH nicht mehr im Fenster -> weiterregeln mit dem Schritt
   # und der (halbierten) Dose von vorher, dann die naechste Portion (25.11.2026: das Fuellwasser zog den
   # pH beim Lauf vom 25.11. von 9,8 auf 7,7). startvolumen = was schon im Gefaess ist.

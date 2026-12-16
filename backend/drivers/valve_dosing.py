@@ -46,7 +46,7 @@ statt mit vol_klein hin und her zu pendeln - bis der pH im Zielfenster liegt. Ae
 jeweils ersten Dose aus einer STARKEN Flasche um weniger als 0,1, kommt einmalig die dreifache Dose
 (24.11.2026; je starke Flasche hoechstens einmal).
 Jede Dose mit Spuelen, dann Wartezeit, dann wieder messen, bis der pH im Zielfenster liegt; danach mit Wasser
-auf das Zielvolumen auffuellen - in zehn Portionen (je 10 % der Auffuellmenge), nach jeder Portion Wartezeit und
+auf das Zielvolumen auffuellen - in fuenf Portionen (je 20 % der Auffuellmenge; bis 16.12.2026 zehn), nach jeder Portion Wartezeit und
 pH-Messung; liegt der pH nicht mehr im Fenster, regelt die Schleife mit ihrem aktuellen Zustand (Schritt, halbierte
 Dose) nach, dann die naechste Portion (25.11.2026: beim Lauf vom 25.11. zog das Fuellwasser den pH von 9,8
 auf 7,7, ohne dass es jemand gemessen haette). regulate_ph = nur Regelung + Auffuellen (Routine ph_regelung); add_recipe_ph =
@@ -400,7 +400,7 @@ class PhRegelung:
     STAGES = (("stark", "gross"), ("stark", "klein"), ("schwach", "gross"), ("schwach", "klein"))
     MIN_RESPONSE = 0.1          # so viel muss sich der pH nach der ersten starken Dose mindestens aendern
     BOOST_FACTOR = 3            # sonst einmalig das Vielfache der Dose
-    FILL_PORTIONS = 10          # Auffuellen in so vielen Portionen, dazwischen pH messen (25.11.2026)
+    FILL_PORTIONS = 5           # Auffuellen in so vielen Portionen, dazwischen pH messen (25.11.2026: 10; seit 16.12.2026: 5)
 
     def __init__(self, target_ph, tolerance, vol_gross, vol_klein, wait_s, target_volume_ml, start_volume_ml,
                  settings: DosingSettings, positions=None, max_additions=40):
@@ -602,7 +602,7 @@ class ValveDosingMixIn:
                     start_volume=0, title="pH-Regelung", min_fill_fraction=0, **kwargs):
         """Routine ph_regelung: pH in vier Schritten auf target_ph +- tolerance regeln (PhRegelung, Flaschen aus
         dosing: ph_ports; im vierten Schritt wird die Dose bei jedem Seitenwechsel halbiert), danach mit Wasser auf
-        target_volume auffuellen (0 = nicht) - in zehn Portionen mit pH-Messung und Nachregeln dazwischen. Die Pumpe
+        target_volume auffuellen (0 = nicht) - in fuenf Portionen mit pH-Messung und Nachregeln dazwischen. Die Pumpe
         ist bis zum Ende Busy. Das Messgeraet muss waehrenddessen messen (Routine: [liquiline, start_measuring, ...]).
         min_fill_fraction (01.12.2026): liegt start_volume unter diesem Anteil von target_volume, wird vor der
         ersten Messung mit Wasser bis dorthin nachgefuellt, dann wait_s gewartet (siehe min_fill_addition)."""
