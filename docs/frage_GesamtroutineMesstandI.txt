@@ -91,7 +91,7 @@ Zwei Routinen in config.yml, die Einzelroutinen bleiben unveraendert:
                     Katholytgas, mfc3 = Anolytgas)
 
 Parameter (Vorschlag): versuch, rate, [rate_anolyte nur 2k], spuel_minuten, current, max_voltage, minutes,
-gc_minutes, zaehl_minuten. Eine Zeit 0 laesst den Schritt aus.
+gc_messungen, zaehl_minuten. Eine Zeit 0 laesst den Schritt aus.
 
 Wie an Messstand II: die Pumpen stoppen in der Kette mit run_and_stop, das Netzteil schaltet nach der
 Elektrolysezeit selbst ab, Abbruch nur bei Ausfall von Pumpe oder Netzteil

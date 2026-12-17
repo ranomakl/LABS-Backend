@@ -214,10 +214,13 @@ def default_save_dir() -> Path:
 
 
 def plan_times(minutes, until_minutes=None):
-    """Eingabe gc_minutes -> (Zeitpunkte in min, continuous). Liste '0;10;20' = feste Zeitpunkte;
-    EINE Zahl N > 0 = alle N Minuten von 0 bis until_minutes; 0 = Dauermessung (continuous: naechster
-    Lauf sofort, wenn der vorige fertig ist, bis until_minutes). Ohne until_minutes gilt eine
-    einzelne Zahl als einzelner Zeitpunkt (Verhalten bis 13.10.2026 - fuehrte zu einem einzigen Lauf)."""
+    """Eingabe gc_messungen -> (Zeitpunkte in min, continuous).
+    0 = Dauermessung (continuous: naechster Lauf sofort, wenn der vorige fertig ist, bis until_minutes).
+    EINE ganze Zahl N > 0 = ANZAHL der Messungen (seit 17.12.2026, Vorgabe Labor; vorher: alle N Minuten):
+    N Laeufe gleichmaessig ueber die Versuchszeit, der erste bei 0, der letzte bei until_minutes (er ist die
+    Messung am Ende, eine gesonderte Abschlussmessung entfaellt dann). N = 1: nur die Messung am Ende.
+    Liste '0;10;20' = feste Zeitpunkte (so belegt der Excel-Upload das Feld).
+    Ohne until_minutes gilt eine einzelne Zahl als einzelner Zeitpunkt."""
     times = parse_minutes(minutes)
     until = None
     if until_minutes not in (None, ""):
@@ -227,8 +230,13 @@ def plan_times(minutes, until_minutes=None):
     single = times[0]
     if single <= 0:
         return [], True
-    n = int(until // single) + 1
-    return [round(k * single, 6) for k in range(n)], False
+    if single != int(single):
+        raise ValueError(f"GC-Messplan: {minutes!r} ist keine ganze Zahl. Eine einzelne Zahl ist die ANZAHL der "
+                         f"Messungen (0 = durchgehend); feste Zeitpunkte als Liste mit ';' angeben, z.B. '0;10;20'.")
+    n = int(single)
+    if n == 1:
+        return [until], False
+    return [until if k == n - 1 else round(k * until / (n - 1), 1) for k in range(n)], False
 
 
 class _Schedule:
@@ -649,7 +657,7 @@ class Device(BaseDevice, SinglechannelBaseDevice):
         letzten planmaessigen Lauf noch eine Abschlussmessung '<prefix>_Ende <t> min'; das Experiment
         endet erst danach. Entfaellt, wenn ein planmaessiger Zeitpunkt schon >= until_minutes liegt.
         config.yml: [microgc, run_schedule_named, [], {method_name: "...", prefix: "{versuch}",
-                     minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true}]
+                     minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true}]
         streams="Z1;Z2;Z3" (26.10.2026): die Gasstroeme aus `streams:` des Geraets werden im Kreis gemessen
         (jeder faellige Lauf = naechster Strom, Name '<prefix>_<Strom> <t> min', Tag <Strom>, Konzentrationen
         als gc_<Strom>_<Label>); vor jedem Lauf werden die Ventile des Stroms gestellt und flush_s gewartet.

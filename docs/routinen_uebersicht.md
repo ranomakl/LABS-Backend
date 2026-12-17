@@ -10,16 +10,16 @@ Wie die Konfigurationsdatei aufgebaut ist und wie man Routinen aendert: docs/yam
 
 | Routine | Aufbau | Geraete | Parameter |
 |---|---|---|---|
-| `kolbe_elektrolyse_gc` | **eine Zelle, eine Kammer** (wie bisher) | psu1, mfc1, dosing_pump, Liquiline (pH CH1, Leitfaehigkeit, Temperatur), microGC | versuch, gc_minutes, current, max_voltage, minutes, rate |
+| `kolbe_elektrolyse_gc` | **eine Zelle, eine Kammer** (wie bisher) | psu1, mfc1, dosing_pump, Liquiline (pH CH1, Leitfaehigkeit, Temperatur), microGC | versuch, gc_messungen, current, max_voltage, minutes, rate |
 | `kolbe_elektrolyse_2k` | **eine Zelle, zwei Kammern** (neu 02.11.) | wie _gc, aber mfc1 am Katholytgas und mfc3 am Anolytgas (seit 19.11.), zweiter pH ph_z2 mit Temperatur temperature_z2, zweite Pumpe anolyte_pump | wie _gc, dazu rate_anolyte |
 | `kolbe_elektrolyse_2k_lang` | wie `kolbe_elektrolyse_2k`, fuer **Langzeitlaeufe** (72 h, neu 01.12.2026) | wie _2k | wie _2k. Einziger Unterschied: verdichtete Aufzeichnung (Block `aufzeichnung:` in der Routine): ein Wert je 5 s (Mittelwert), GC-Werte nur in der Zeile der Messung, keine normierten GC-Werte, Einheiten im Spaltenkopf; `values.json` wird alle 5 min zwischengespeichert; waehrend des Laufs nur Warnungen/Fehler in den Logs (Lauf-Ordner, backend_stdout.log, logs/log.json), danach wieder alles. Alle anderen Routinen schreiben weiter jeden Messwert. |
-| `kolbe_elektrolyse_3x` | **drei Zellen parallel** (26.10.) | psu1-3, mfc1-3, beide Pumpen, Liquiline (pH Z1/Z2/Z3), microGC im Kreis ueber ventil_z1-3 | versuch, gc_minutes, current_z1/z2/z3, max_voltage, minutes, rate, rate_anolyte |
+| `kolbe_elektrolyse_3x` | **drei Zellen parallel** (26.10.) | psu1-3, mfc1-3, beide Pumpen, Liquiline (pH Z1/Z2/Z3), microGC im Kreis ueber ventil_z1-3 | versuch, gc_messungen, current_z1/z2/z3, max_voltage, minutes, rate, rate_anolyte |
 | `kolbe_elektrolyse_ph` | eine Zelle ohne GC (aelter) | psu1, mfc1, dosing_pump, Liquiline | current, max_voltage, minutes, rate |
 | `kolbe_elektrolyse` | eine Zelle ohne GC und ohne Liquiline (aelteste) | psu1, mfc1, dosing_pump | current, max_voltage, minutes, rate |
 
 Gemeinsam: Netzteil `minutes` lang mit `current`, Spannungsgrenze `max_voltage`, danach Ausgang aus; Pumpe(n)
-gleich lang; Zaehler der Bronkhorst auf 0 und live. Bei _gc/_2k/_3x misst der GC nach `gc_minutes`
-(0 = Dauermessung, Zahl = alle N min, Liste `0;10;20` = feste Zeitpunkte) und nach dem Ende noch einmal
+gleich lang; Zaehler der Bronkhorst auf 0 und live. Bei _gc/_2k/_3x misst der GC nach `gc_messungen`
+(0 = Dauermessung, ganze Zahl N = N Messungen gleichmaessig verteilt [seit 17.12.2026], Liste `0;10;20` = feste Zeitpunkte) und nach dem Ende noch einmal
 (Abschlussmessung, bei _3x je Zelle). Details: docs/microgc_messplan_im_experiment_13-10-2026.md,
 docs/zweikammer_2k_02-11-2026.md, docs/gc_rundlauf_3_zellen_26-10-2026.md.
 

@@ -60,7 +60,8 @@ devices:
       dead_volume_ml: 1.0      # 24.11.2026: 1,0 mL (nach 20 cm 1,6-ID-Schlauch entfernt erst 0,9, dann auf 1,0 hochgesetzt). Spuelmenge = 1,5 x = 1,5 mL. Vorher 1,25 (23.11.), 2,0 (11.11.), 1,5, 1,85
       flush_factor: 1.5        # Spuelmenge = 1,5 x Totvolumen (Anforderung: 1- bis 2-fach)
       min_rate_ml_min: 0.0058  # 19.11.2026: Schlauch jetzt 1,02 x 0,86 mm, Kopf DG 6 Rollen. Handbuch S. 4:
-      max_rate_ml_min: 5.8     #   5,8 uL/min bis 5,8 mL/min (Longer empfiehlt 20-80 % davon = 1,2-4,6 mL/min).
+      max_rate_ml_min: 4.64    #   5,8 uL/min bis 5,8 mL/min. Seit 17.12.2026 hoechstens 80 % davon = 4,64 mL/min (Vorgabe Labor;
+                               #   Longer empfiehlt 20-80 %). Vorher 5.8.
                                #   Schlauch-ID 1.02 ist AM GERAET eingestellt (System Setting > Pump head & Tube) -
                                #   LABS schickt nur mL/min, die Umrechnung macht die Pumpe. Vorher 1,65 mm: 0,018-18, getestet bis 5.
       min_dose_seconds: 10     # kleine Volumen so langsam, dass die Pumpe mindestens 10 s laeuft
@@ -611,9 +612,9 @@ experiments:
       - [anolyte_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
 
-  # Wie elektrolyse PLUS microGC-Messplan (wie kolbe_elektrolyse_gc an Messstand I). `gc_minutes`: 0 = DURCHGEHEND
-  # (01.12.2026: immer wenn der GC bereit ist, naechster Lauf, bis `minutes` um sind, ~alle 8 min); Zahl N =
-  # alle N Minuten; Liste mit SEMIKOLON "0;10;20" = Versuchsplan. Jeder Lauf heisst "<versuch>_<t> min", Tags
+  # Wie elektrolyse PLUS microGC-Messplan (wie kolbe_elektrolyse_gc an Messstand I). `gc_messungen`: 0 = DURCHGEHEND
+  # (01.12.2026: immer wenn der GC bereit ist, naechster Lauf, bis `minutes` um sind, ~alle 8 min); ganze Zahl N = N Messungen gleichmaessig ueber `minutes` (seit 17.12.2026, vorher
+  # alle N Minuten); Liste mit SEMIKOLON "0;10;20" = Versuchsplan. Jeder Lauf heisst "<versuch>_<t> min", Tags
   # Kolbe;MP, am Ende eine Abschlussmessung (final_run). Das Experiment endet erst, wenn der letzte GC-Lauf abgeholt
   # ist; Netzteil, Pumpe und Zaehler enden nach `minutes`. Ist der microGC beim Backend-Start nicht erreichbar,
   # wird diese Routine uebersprungen (Log "fehlt: Geraet microgc") - dann elektrolyse ohne GC nehmen.
@@ -622,7 +623,7 @@ experiments:
     stopconditions:
     parameters:
       versuch: [str, ""]
-      gc_minutes: [str, ""]
+      gc_messungen: [str, "Anzahl, 0 = durchgehend"]
       current: [float, A]
       max_voltage: [float, V]
       minutes: [float, min]
@@ -660,7 +661,7 @@ experiments:
       - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
       - [anolyte_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
-      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
+      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
   # ===========================================================================================
   # Post-Handling: Ablauf NACH der Elektrolyse (Vorgabe und Antworten 07.12.2026, docs/fragen_posthandling_07-12-2026.txt)
@@ -741,7 +742,7 @@ experiments:
   # Der ganze Ablauf in EINER Routine. Erst starten, wenn elektrolyse(_gc) Finished ist.
   #   rate              Anolyt-Pumpe in mL/min, fuer Umwaelzen (vorwaerts) und Leerpumpen (rueckwaerts). Max. ca. 530.
   #   vol_cyclohexan    mL Cyclohexan aus Port 16 (Vorgabe 10; 07.12.2026: Port 16, nicht 8); pump1 spuelt wie immer mit Wasser nach
-  #   vol_wasser_1/_2   mL Wasser (Vorgabe 20 und 120); pump1 schafft 5,8 mL/min, 120 mL dauern ca. 21 min
+  #   vol_wasser_1/_2   mL Wasser (Vorgabe 20 und 120); pump1 laeuft mit hoechstens 4,64 mL/min, 120 mL dauern ca. 26 min
   #   leeren_...        Minuten Low-Flow-Pumpe je Entleerung: nach der Elektrolyse (start), nach Cyclohexan, nach dem
   #                     ersten und nach dem zweiten Wasser. Bei 5 mL/min: 100 mL = 20 min.
   #   n2_minuten        Stickstoff am Ende (Vorgabe 15), fest mit 20 mL/min = Vollausschlag mfc2 (seit 07.12. Bronkhorst "3")
@@ -823,7 +824,7 @@ experiments:
     stopconditions:
     parameters:
       versuch: [str, ""]
-      gc_minutes: [str, ""]
+      gc_messungen: [str, "Anzahl, 0 = durchgehend"]
       current: [float, A]
       max_voltage: [float, V]
       minutes: [float, min]
@@ -861,12 +862,12 @@ experiments:
       - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
       - [anolyte_pump, run_and_stop, [], { rate: "{rate}", minutes: "{minutes}" }]
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
-      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
+      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
   # Parameter in der Reihenfolge des Ablaufs. `rate` ist die Flussrate der WT600 fuer Spuelung, Elektrolyse UND
   # Post-Handling ("Flussrate wie waehrend Experiment"). Ansatz wie ansatz_neu (Carbonsaeure -> Leitsalz -> Wasser
   # -> NaOH -> pH-Regelung -> Auffuellen, Mindestfuellstand 60 %), Spuelung wie gas_spuelung, Elektrolyse wie
-  # elektrolyse_gc (gc_minutes: 0 = durchgehend, N = alle N Minuten, "0;10;20" = Plan), Post-Handling wie
+  # elektrolyse_gc (gc_messungen: 0 = durchgehend, N = N Messungen gleichmaessig verteilt, "0;10;20" = Plan), Post-Handling wie
   # posthandling (Cyclohexan an Port 16, letztes Waschwasser in den Waste, N2 mit 20 mL/min).
   gesamtversuch_1k:
     conditions:
@@ -890,7 +891,7 @@ experiments:
       current: [float, A]
       max_voltage: [float, V]
       minutes: [float, min]
-      gc_minutes: [str, ""]
+      gc_messungen: [str, "Anzahl, 0 = durchgehend"]
       vol_cyclohexan: [float, mL]
       vol_wasser_1: [float, mL]
       vol_wasser_2: [float, mL]
@@ -904,5 +905,5 @@ experiments:
       - [ansatz_neu, { vol_carbonsaeure: "{vol_carbonsaeure}", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", toleranz: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wartezeit_ph_messung: "{wartezeit_ph_messung}", zielvolumen: "{zielvolumen}", pause_zugabe: "{pause_zugabe}" }]
       - [gv_gas_spuelung, { gasrate: "{spuel_gasrate}", minutes: "{spuel_minuten}", rate: "{rate}" }]
       - [gas_messweg, {}]
-      - [gv_elektrolyse_gc, { versuch: "{versuch}", gc_minutes: "{gc_minutes}", current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}", rate: "{rate}" }]
+      - [gv_elektrolyse_gc, { versuch: "{versuch}", gc_messungen: "{gc_messungen}", current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}", rate: "{rate}" }]
       - [posthandling, { rate: "{rate}", vol_cyclohexan: "{vol_cyclohexan}", vol_wasser_1: "{vol_wasser_1}", vol_wasser_2: "{vol_wasser_2}", leeren_start: "{leeren_start}", leeren_cyclohexan: "{leeren_cyclohexan}", leeren_wasser_1: "{leeren_wasser_1}", leeren_wasser_2: "{leeren_wasser_2}", n2_minuten: "{n2_minuten}" }]

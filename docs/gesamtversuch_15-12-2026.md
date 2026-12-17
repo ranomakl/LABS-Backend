@@ -28,12 +28,12 @@ zum Testen einzelner Schritte und zum Weitermachen nach einem Abbruch.
 | Ansatz | `vol_carbonsaeure`, `vol_leitsalz`, `vol_wasser`, `vol_naoh`, `ziel_ph`, `toleranz`, `vol_gross`, `vol_klein`, `wartezeit_ph_messung`, `zielvolumen`, `pause_zugabe` |
 | Pumpe | `rate` - EINE Flussrate der WT600 fuer Spuelung, Elektrolyse und Post-Handling |
 | Gas-Spuelung | `spuel_gasrate`, `spuel_minuten` |
-| Elektrolyse | `current`, `max_voltage`, `minutes`, `gc_minutes` (0 = durchgehend, N = alle N min, "0;10;20" = Plan) |
+| Elektrolyse | `current`, `max_voltage`, `minutes`, `gc_messungen` (0 = durchgehend, N = N Messungen gleichmaessig verteilt, "0;10;20" = Plan; bis 17.12.2026 `gc_minutes`) |
 | Post-Handling | `vol_cyclohexan`, `vol_wasser_1`, `vol_wasser_2`, `leeren_start`, `leeren_cyclohexan`, `leeren_wasser_1`, `leeren_wasser_2`, `n2_minuten` |
 
 Excel-Upload (Frontend, versuchsplan_vorlagen/kolbe_flow_v1.yml, Block `gesamtversuch_1k`): ein Plan belegt 11
 der 27 Felder vor - versuch, vol_wasser, vol_carbonsaeure, vol_naoh, ziel_ph, zielvolumen, rate, spuel_minuten,
-current, minutes, gc_minutes. Der Rest steht nicht im Plan und wird als "von Hand eintragen" gemeldet.
+current, minutes, gc_messungen. Der Rest steht nicht im Plan und wird als "von Hand eintragen" gemeldet.
 Ergebnis-Download (16.12.2026, Frontend, Block `ausgabe/gesamtversuch_1k`): Der Lauf beginnt mit dem Ansatz,
 das Zeitraster des Protokollblatts zaehlt aber ab Elektrolysebeginn. Nullpunkt ist deshalb "Netzteil an"
 (erster Messwert psu1.current > 0,01 A), das Ende "Netzteil aus". Eingetragen werden:

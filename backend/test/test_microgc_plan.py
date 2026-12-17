@@ -133,14 +133,28 @@ class ScheduleCancelTests(unittest.TestCase):
 
 
 class PlanTimesTests(unittest.TestCase):
-    """gc_minutes-Eingabe -> Zeitpunkte/Modus (13.10.2026, nach dem 7.5-Vorfall bei Versuch 26175)."""
+    """gc_messungen-Eingabe -> Zeitpunkte/Modus (13.10.2026, nach dem 7.5-Vorfall bei Versuch 26175)."""
 
     def test_list_is_fixed_points(self):
         self.assertEqual(gc.plan_times("0;10;20", 219), ([0.0, 10.0, 20.0], False))
 
-    def test_single_number_is_interval_until_end(self):
-        self.assertEqual(gc.plan_times("10", 35), ([0.0, 10.0, 20.0, 30.0], False))
-        self.assertEqual(gc.plan_times(7.5, 15), ([0.0, 7.5, 15.0], False))
+    def test_single_number_is_count_of_runs(self):
+        # 17.12.2026: eine einzelne Zahl ist die ANZAHL der Messungen, gleichmaessig von 0 bis zum Ende.
+        self.assertEqual(gc.plan_times("4", 30), ([0.0, 10.0, 20.0, 30.0], False))
+        self.assertEqual(gc.plan_times(2, 219), ([0.0, 219.0], False))
+        self.assertEqual(gc.plan_times("1", 219), ([219.0], False))
+        times, continuous = gc.plan_times("8", 219)
+        self.assertEqual((len(times), times[0], times[-1], continuous), (8, 0.0, 219.0, False))
+        self.assertEqual(times, sorted(set(times)))
+
+    def test_count_replaces_separate_final_run(self):
+        # der letzte Lauf liegt am Ende -> keine zusaetzliche Abschlussmessung, es bleiben genau N Laeufe
+        times, _ = gc.plan_times("4", 30)
+        schedule = gc._Schedule("x", [], times, 5, "/tmp/x", until_minutes=30, final_run=True)
+        self.assertFalse(schedule.final_run)
+
+    def test_single_number_must_be_whole(self):
+        self.assertRaises(ValueError, gc.plan_times, 7.5, 15)
 
     def test_zero_is_continuous(self):
         self.assertEqual(gc.plan_times("0", 219), ([], True))

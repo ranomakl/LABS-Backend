@@ -485,8 +485,8 @@ experiments:
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}" }]
 
   # 13.10.2026: GC-Messplan OHNE andere Geraete, zum Testen von run_schedule_named am Geraet.
-  # gc_minutes: 0 = DAUERMESSUNG (naechster Lauf sobald das Geraet fertig ist, bis `minutes` um sind);
-  #   eine Zahl N = alle N Minuten bis `minutes`; Liste mit SEMIKOLON "0;10;20" = feste Zeitpunkte
+  # gc_messungen: 0 = DAUERMESSUNG (naechster Lauf sobald das Geraet fertig ist, bis `minutes` um sind);
+  #   eine ganze Zahl N = N Messungen gleichmaessig von 0 bis `minutes` (seit 17.12.2026); Liste mit SEMIKOLON "0;10;20" = feste Zeitpunkte
   #   (das Frontend macht aus Kommas Punkte). Je Lauf ~8 min. minutes = Dauer des Plans.
   # Laufname "<versuch>_<t> min", Tags "Test;LABS". Laufdaten zusaetzlich als JSON+CSV unter
   # logs/<J>/<M>/<T>/microgc/ (wie tools/kolbe_gc_messplan.py, tools/auswertung.py findet sie).
@@ -495,7 +495,7 @@ experiments:
     stopconditions:
     parameters:
       versuch: [str, ""]
-      gc_minutes: [str, ""]
+      gc_messungen: [str, "Anzahl, 0 = durchgehend"]
       minutes: [float, min]
     observables:
       - [microgc, system, str, ""]
@@ -513,13 +513,13 @@ experiments:
       - [microgc, gc_n_Hexane, float, "%"]
       - [microgc, gc_n_Heptane, float, "%"]
     commands:
-      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Test;LABS" }]
+      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Test;LABS" }]
 
   # 13.10.2026: kolbe_elektrolyse_ph PLUS microGC-Messplan im selben Experiment (statt
   # tools/kolbe_gc_messplan.py im zweiten Terminal). Der microGC startet zu jedem Zeitpunkt in
-  # gc_minutes einen benannten Lauf "<versuch>_<t> min" mit Tags Kolbe;MP. gc_minutes: 0 = DAUERMESSUNG
-  # (naechster Lauf sobald das Geraet fertig ist, bis `minutes` um sind, ~alle 8 min); Zahl N = alle N
-  # Minuten; Liste mit SEMIKOLON "0;10;20;30;40;50;60;80;100;120;140;160;180;200;219" = Versuchsplan. Es
+  # gc_messungen einen benannten Lauf "<versuch>_<t> min" mit Tags Kolbe;MP. gc_messungen: 0 = DAUERMESSUNG
+  # (naechster Lauf sobald das Geraet fertig ist, bis `minutes` um sind, ~alle 8 min); ganze Zahl N = N Messungen gleichmaessig ueber `minutes` (seit 17.12.2026, vorher alle N
+  # Minuten); Liste mit SEMIKOLON "0;10;20;30;40;50;60;80;100;120;140;160;180;200;219" = Versuchsplan. Es
   # werden die Konzentrationen
   # meldet die Konzentrationen (gc_H2, gc_CO2, ... in %) als Observablen -> Kurven/Tabelle im
   # Monitoring, values.json, Bericht. Das Experiment endet erst, wenn der LETZTE GC-Lauf abgeholt ist
@@ -530,7 +530,7 @@ experiments:
     stopconditions:
     parameters:
       versuch: [str, ""]
-      gc_minutes: [str, ""]
+      gc_messungen: [str, "Anzahl, 0 = durchgehend"]
       current: [float, A]
       max_voltage: [float, V]
       minutes: [float, min]
@@ -566,7 +566,7 @@ experiments:
       - [mfc1, start_measuring, [], { interval: 1.0 }]
       - [dosing_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}" }]
-      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
+      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
   # 02.11.2026 Zwei-Kammer-Zelle, EIN Versuch (ANFORDERUNGEN "1er-Versuch mit 2-Kammern", Antworten
   # 29.10./02.11.): wie kolbe_elektrolyse_gc, dazu ein zweiter Bronkhorst am Katholytgas (nur Zaehler/Fluss, kein
@@ -581,7 +581,7 @@ experiments:
     stopconditions:
     parameters:
       versuch: [str, ""]
-      gc_minutes: [str, ""]
+      gc_messungen: [str, "Anzahl, 0 = durchgehend"]
       current: [float, A]
       max_voltage: [float, V]
       minutes: [float, min]
@@ -628,7 +628,7 @@ experiments:
       - [dosing_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
       - [anolyte_pump, run_for_minutes, [], { rate: "{rate_anolyte}", minutes: "{minutes}" }]
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}" }]
-      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
+      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
   # ---- 26.10.2026 Drei Zellen parallel (docs/gc_rundlauf_3_zellen_26-10-2026.md) ----
   # Ein Experiment fuer alle drei Zellen: psu1-3 und mfc1-3 je Zelle, EINE Pumpe fuer alle, EINE Liquiline,
@@ -695,7 +695,7 @@ experiments:
     stopconditions:
     parameters:
       versuch: [str, ""]
-      gc_minutes: [str, ""]
+      gc_messungen: [str, "Anzahl, 0 = durchgehend"]
       current_z1: [float, A]
       current_z2: [float, A]
       current_z3: [float, A]
@@ -777,7 +777,7 @@ experiments:
       - [psu1, output_constant_current, [], { current: "{current_z1}", max_voltage: "{max_voltage}" }]
       - [psu2, output_constant_current, [], { current: "{current_z2}", max_voltage: "{max_voltage}" }]
       - [psu3, output_constant_current, [], { current: "{current_z3}", max_voltage: "{max_voltage}" }]
-      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_minutes}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true, streams: "alle" }]
+      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true, streams: "alle" }]
 
   kolbe_gas_zaehlen_pumpe_3x:
     conditions:
