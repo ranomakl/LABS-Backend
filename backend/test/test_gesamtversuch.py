@@ -61,7 +61,39 @@ class GesamtversuchConfigTests(unittest.TestCase):
             self.assertEqual(schritte[name]["rate"], "{rate}", name)
         # 17.12.2026: das Post-Handling rechnet alles aus dem Zielvolumen des Ansatzes
         self.assertEqual(schritte["posthandling"], {"zielvolumen": "{zielvolumen}"})
-        self.assertEqual(len(_config(CONFIGS[0])["experiments"]["gesamtversuch_1k"]["parameters"]), 16)
+        self.assertEqual(len(_config(CONFIGS[0])["experiments"]["gesamtversuch_1k"]["parameters"]), 18)
+
+    SAEUREN = {"C2": "vol_c2", "C3": "vol_c3", "n-C4": "vol_nc4", "n-C5": "vol_nc5", "n-C6": "vol_nc6",
+               "n-C7": "vol_nc7", "n-C8": "vol_nc8"}
+
+    def test_feedback_17_12_einzelne_saeuren_und_feste_werte(self):
+        for config_name in CONFIGS:
+            config = _config(config_name)
+            experiments = config["experiments"]
+            ports = config["devices"]["pump1"]["dosing"]["ansatz_ports"]
+            self.assertEqual(list(ports["carbonsaeuren"]), list(self.SAEUREN))
+            self.assertNotIn("carbonsaeure", ports)
+            for name in ("gesamtversuch_1k", "gesamtversuch_1k_ohne_gc", "ansatz", "ansatz_neu"):
+                parameter = experiments[name]["parameters"]
+                for feld in self.SAEUREN.values():
+                    self.assertEqual(parameter[feld], ["float", "mL"], f"{name}: {feld}")
+                for weg in ("vol_carbonsaeure", "vol_wasser", "toleranz", "pause_zugabe", "max_voltage"):
+                    self.assertNotIn(weg, parameter, f"{name}: {weg}")
+            for name in ("ansatz", "ansatz_neu"):
+                (befehl,) = [c for c in experiments[name]["commands"] if c[1] == "prepare_solution"]
+                kwargs = befehl[3]
+                self.assertEqual(kwargs["saeuren"], ";".join(f"{n}={{{p}}}" for n, p in self.SAEUREN.items()))
+                self.assertEqual((kwargs["tolerance"], kwargs["pause_s"], kwargs["min_fill_fraction"]), (0.3, 1, 0.6))
+                self.assertNotIn("vol_wasser", kwargs)
+                self.assertNotIn("vol_carbonsaeure", kwargs)
+            (ph,) = [c for c in experiments["ph_regelung"]["commands"] if c[1] == "regulate_ph"]
+            self.assertEqual(ph[3]["tolerance"], 0.3)
+            self.assertNotIn("toleranz", experiments["ph_regelung"]["parameters"])
+            for name in ("elektrolyse", "elektrolyse_gc", "gv_elektrolyse", "gv_elektrolyse_gc"):
+                (psu,) = [c for c in experiments[name]["commands"] if c[1] == "output_constant_current"]
+                self.assertEqual(psu[3]["max_voltage"], 48, name)
+                self.assertNotIn("max_voltage", experiments[name]["parameters"], name)
+            self.assertEqual(len(experiments["vorfuellen"]["parameters"]), 14)      # Wasser, 12 Ports, Menge je Port
 
     def test_regelparameter_der_ph_regelung_sind_fest(self):
         # 17.12.2026: Wartezeit 15 s, grosse Dosis 5 % und kleine Dosis 1 % von vol_naoh / 1,04 - keine Felder mehr

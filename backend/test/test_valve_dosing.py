@@ -1011,6 +1011,47 @@ class AnsatzFestePortsTests(unittest.TestCase):
         self.assertAlmostEqual(meter.ph, 8.8)
         self.assertAlmostEqual(pump.last("delivered_ml"), 10.0)
 
+    def _pumpe_mit_saeuren(self, saeuren):
+        pump = _Pump(dosing={**PH_CONFIG, "ansatz_ports": {"leitsalz": 7, "carbonsaeuren": saeuren}})
+        meter = _PhMeter(pump.clock, ph=5.0)
+        pump.ph_meter = meter
+        pump.link_devices({"valve1": pump.valve, "liquiline": meter})
+        pump.log.errors = []
+        return pump, meter
+
+    def test_einzelne_carbonsaeuren_in_der_reihenfolge_der_ports(self):
+        # 17.12.2026: mehrere Saeuren an eigenen Ports, Menge 0 = entfaellt, Reihenfolge nach Port (nicht nach Eingabe),
+        # jede mit Wasser nachgespuelt; danach Leitsalz, NaOH wie bisher
+        pump, meter = self._pumpe_mit_saeuren({"C2": 9, "n-C6": 8, "n-C8": 10, "n-C7": 0})
+        pump.prepare_solution(saeuren="C2=0.05;n-c6=0,05;n-C8=0;n-C7=0", vol_leitsalz=0.1, vol_naoh=0.2, target_ph=9.0,
+                              tolerance=0.3, wait_s=20, target_volume=10, order="carbonsaeure,leitsalz,wasser")
+        pump.run_all(900)
+        self.assertEqual(pump.last(vd.DOSING_OBSERVABLE), "finished", pump.last("dosing_step"))
+        self.assertEqual([e[1] for e in pump.events if e[0] == "valve"][:8], [8, 1, 9, 1, 7, 1, 5, 1])
+        labels = [u["dosing_addition"] for u in pump.updates if "dosing_addition" in u]
+        self.assertEqual(labels[1:5], ["Carbonsaeure n-C6", "Carbonsaeure C2", "Leitsalz", "NaOH"])
+        self.assertAlmostEqual(pump.last("delivered_ml"), 10.0)
+
+    def test_carbonsaeure_ohne_port_oder_unbekannt(self):
+        for saeuren, text in (("n-C7=0.1", "kein Port"), ("C12=0.1", "steht nicht unter"), ("C2", "Name=mL"),
+                              ("C2=-1", "negativ")):
+            pump, _meter = self._pumpe_mit_saeuren({"C2": 9, "n-C7": 0})
+            pump.prepare_solution(saeuren=saeuren, target_ph=9.0, target_volume=10)
+            pump.run_all(60)
+            self.assertEqual(pump.last(vd.DOSING_OBSERVABLE), "failed", saeuren)
+            self.assertIn(text, pump.last("dosing_step"), saeuren)
+            self.assertEqual([e for e in pump.events if e[0] in ("valve", "start")], [], saeuren)   # nichts bewegt
+
+    def test_carbonsaeuren_in_den_settings(self):
+        ports = {"leitsalz": 7, "carbonsaeuren": {"C2": 6, "n-C6": 11, "n-C8": 0}}
+        s = vd.DosingSettings({**PH_CONFIG, "ansatz_ports": ports})
+        self.assertEqual(s.carbonsaeuren, {"C2": 6, "n-C6": 11, "n-C8": 0})
+        self.assertEqual(s.ansatz_ports, {"leitsalz": 7, "carbonsaeure": 0})
+        self.assertEqual(vd.DosingSettings(PH_CONFIG).carbonsaeuren, {})
+        for falsch in ({"C2": 1}, {"C2": 7}, {"C2": 6, "C3": 6}, {"C2": 5}, {"C2": 1.5}, {"C2": -1}, [6]):
+            self.assertRaises(ValueError, vd.DosingSettings,
+                              {**PH_CONFIG, "ansatz_ports": {"leitsalz": 7, "carbonsaeuren": falsch}})
+
     def test_mindestfuellstand_nach_den_festen_zugaben(self):
         # Vorgabe 01.12.2026: vor der pH-Regelung mindestens 50 % des Zielvolumens im Reaktor, sonst Wasser nachfuellen
         pump, meter = make_ph_pump(5.0)

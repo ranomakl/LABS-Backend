@@ -40,7 +40,13 @@ class ExperimentFactory:
         self.stopcondition_parameters = experimentconfig["stopconditions"] or []
         self.condition_parameters = experimentconfig["conditions"] or {}
         # 01.12.2026: optionaler Block `aufzeichnung:` der Routine (verdichtete Messwerte fuer lange Laeufe)
-        self.aufzeichnung = experimentconfig.get("aufzeichnung")
+        # 17.12.2026: Block `aufzeichnung:` ganz oben in der Config = Standard fuer ALLE Routinen; der Block einer
+        # Routine ueberschreibt ihn Eintrag fuer Eintrag (takt_s: 0 = diese Routine schreibt jeden Messwert).
+        standard = getattr(setup, "config", None)
+        standard = standard.get("aufzeichnung") if isinstance(standard, dict) else None
+        eigen = experimentconfig.get("aufzeichnung")
+        self.aufzeichnung = {**(standard if isinstance(standard, dict) else {}),
+                             **(eigen if isinstance(eigen, dict) else {})} or None
         # 17.12.2026: `teilschritt_plots: true` - das Monitoring zeigt je Teilschritt der Kette nur dessen Kurven
         self.teilschritt_plots = bool(experimentconfig.get("teilschritt_plots", False))
 

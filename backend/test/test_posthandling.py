@@ -120,7 +120,8 @@ class PosthandlingConfigTests(unittest.TestCase):
         ])
         self.assertNotIn("anolyte_pump", [c[0] for c in n2])     # Stickstoff ohne Pumpe
         self.assertNotIn("microgc", [c[0] for c in n2])          # und ohne GC
-        # Cyclohexan haengt an Port 16 (07.12.2026); die Ports 1-7 sind belegt (dosing: bei pump1)
+        # Cyclohexan haengt an Port 16 (07.12.2026); die Ports 1-13 sind belegt (dosing: bei pump1, seit 17.12. mit den einzelnen Carbonsaeuren)
         dosing = _config("config.messstand2.yml")["devices"]["pump1"]["dosing"]
-        belegt = {dosing["water_port"], *dosing["ph_ports"].values(), *dosing["ansatz_ports"].values()}
+        belegt = {dosing["water_port"], *dosing["ph_ports"].values(), dosing["ansatz_ports"]["leitsalz"],
+                  *dosing["ansatz_ports"]["carbonsaeuren"].values()}
         self.assertNotIn(16, belegt)

@@ -1,9 +1,10 @@
 # -*- test-case-name: backend.test.test_aufzeichnung -*-
 """Verdichtete Aufzeichnung der Messwerte eines Laufs (01.12.2026, fuer lange Laeufe wie 72 h).
 
-Die Einstellung gehoert zu EINER Routine: Block `aufzeichnung:` im Eintrag der Routine unter experiments:
-(config.yml, z.B. kolbe_elektrolyse_2k_lang). Routinen ohne den Block (oder mit takt_s: 0) schreiben wie
-bisher JEDEN Messwert in values.json. Mit takt_s > 0:
+Seit 17.12.2026 gibt es einen Standard fuer ALLE Routinen: Block `aufzeichnung:` ganz oben in der Config
+(Vorgabe: 5 s bei allen Versuchen). Ein Block `aufzeichnung:` im Eintrag einer Routine unter experiments:
+(z.B. kolbe_elektrolyse_2k_lang) ueberschreibt ihn Eintrag fuer Eintrag (ExperimentFactory). Ohne beide
+Bloecke (oder mit takt_s: 0) steht JEDER Messwert in values.json. Mit takt_s > 0:
 
 - Zahlenwerte: ein Wert je Takt und Observable - der Mittelwert der Messungen im Takt (mittelwert: true)
   oder der letzte Wert im Takt (mittelwert: false). Der allererste und der allerletzte Messwert stehen

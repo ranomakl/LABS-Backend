@@ -77,7 +77,8 @@ OPTIONAL_KEYS = {"valve_timeout_s": 20.0,    # so lange darf das Ventil brauchen
                  "ph_max_age_s": 15.0,       # aelter darf der letzte pH-Wert nicht sein (Messgeraet liefert?)
                  "ph_ports": None,           # Flaschen der pH-Regelung: {base_stark: p, base_schwach: p,
                                              #   saeure_stark: p, saeure_schwach: p}; 0/fehlt = nicht vorhanden
-                 "ansatz_ports": None,       # feste Zugaben des Ansatzes: {leitsalz: p, carbonsaeure: p}
+                 "ansatz_ports": None,       # feste Zugaben des Ansatzes: {leitsalz: p, carbonsaeure: p,
+                                             #   carbonsaeuren: {Name: p, ...}} (einzelne Saeuren, 17.12.2026)
                  "clockwise": True}          # Drehrichtung der Dosierpumpe bei JEDER Zugabe ueber das Ventil
                                              #   (19.11.2026: Messstand II nach links = false)
 
@@ -134,13 +135,15 @@ class DosingSettings:
             if len(used) != len(set(used)):
                 raise ValueError(f"dosing: ph_ports: ein Port ist doppelt vergeben: {self.ph_ports}")
         self.ansatz_ports = None
+        self.carbonsaeuren = {}
         ports = config.get("ansatz_ports")
         if ports is not None:
             if not isinstance(ports, dict):
                 raise ValueError(f"dosing: ansatz_ports muss ein Abschnitt mit leitsalz/carbonsaeure sein, nicht {ports!r}")
-            unknown = [k for k in ports if k not in ANSATZ_PORT_KEYS]
+            unknown = [k for k in ports if k not in ANSATZ_PORT_KEYS and k != "carbonsaeuren"]
             if unknown:
-                raise ValueError(f"dosing: ansatz_ports: unbekannte Schluessel {unknown}; erlaubt sind {list(ANSATZ_PORT_KEYS)}")
+                raise ValueError(f"dosing: ansatz_ports: unbekannte Schluessel {unknown}; erlaubt sind "
+                                 f"{list(ANSATZ_PORT_KEYS) + ['carbonsaeuren']}")
             self.ansatz_ports = {}
             for key in ANSATZ_PORT_KEYS:
                 value = _number_or_zero(ports.get(key))
@@ -149,6 +152,25 @@ class DosingSettings:
                 if int(value) == self.water_port:
                     raise ValueError(f"dosing: ansatz_ports: {key} = {int(value)} ist der Wasser-Port")
                 self.ansatz_ports[key] = int(value)
+            # 17.12.2026: einzelne Carbonsaeuren an eigenen Ports - {Name wie im Versuchsplan (z.B. n-C6): Port}.
+            # 0 = Flasche nicht angesteckt. Zugegeben wird in der Reihenfolge der Ports.
+            saeuren = ports.get("carbonsaeuren")
+            if saeuren is not None:
+                if not isinstance(saeuren, dict):
+                    raise ValueError(f"dosing: ansatz_ports: carbonsaeuren muss ein Abschnitt Name: Port sein, "
+                                     f"nicht {saeuren!r}")
+                for name, port in saeuren.items():
+                    value = _number_or_zero(port)
+                    if value != int(value) or value < 0:
+                        raise ValueError(f"dosing: ansatz_ports: carbonsaeuren: {name} = {port!r} ist keine ganze Zahl >= 0")
+                    if int(value) == self.water_port:
+                        raise ValueError(f"dosing: ansatz_ports: carbonsaeuren: {name} = {int(value)} ist der Wasser-Port")
+                    self.carbonsaeuren[str(name).strip()] = int(value)
+            used = ([v for v in self.ansatz_ports.values() if v] + [v for v in self.carbonsaeuren.values() if v]
+                    + [v for v in (self.ph_ports or {}).values() if v])
+            if self.carbonsaeuren and len(used) != len(set(used)):
+                raise ValueError(f"dosing: ein Port ist doppelt vergeben (ph_ports {self.ph_ports}, ansatz_ports "
+                                 f"{self.ansatz_ports}, carbonsaeuren {self.carbonsaeuren})")
         if self.water_port < 1:
             raise ValueError(f"dosing: water_port {self.water_port} muss >= 1 sein")
         if self.dead_volume_ml <= 0:
@@ -671,13 +693,17 @@ class ValveDosingMixIn:
 
     def prepare_solution(self, vol_leitsalz=0.0, vol_wasser=0.0, vol_carbonsaeure=0.0, vol_naoh=0.0, target_ph=7.0,
                          tolerance=0.2, vol_gross=0.2, vol_klein=0.05, wait_s=30, target_volume=0, pause_s=0.0,
-                         start_volume=0.0, title="Ansatz", order=ANSATZ_ORDER, min_fill_fraction=0, **kwargs):
+                         start_volume=0.0, title="Ansatz", order=ANSATZ_ORDER, min_fill_fraction=0, saeuren="",
+                         **kwargs):
         """Routine ansatz mit festen Ports (11.11.2026): Leitsalz (dosing: ansatz_ports leitsalz) -> Wasser ->
         Carbonsaeure (ansatz_ports carbonsaeure) -> NaOH (ph_ports base_stark, aequimolar, von Hand gerechnet) ->
         wait_s -> pH-Regelung wie regulate_ph -> Auffuellen auf target_volume. Volumen 0 = Zugabe entfaellt.
         Im Frontend werden nur Volumina eingegeben, keine Ports.
         order: Reihenfolge der drei festen Zugaben, Namen aus ANSATZ_ADDITIONS mit Komma getrennt (Routine
-        ansatz_neu, 23.11.2026: "carbonsaeure,leitsalz,wasser"). NaOH kommt immer danach. Jeder Name genau einmal."""
+        ansatz_neu, 23.11.2026: "carbonsaeure,leitsalz,wasser"). NaOH kommt immer danach. Jeder Name genau einmal.
+        saeuren (17.12.2026): einzelne Carbonsaeuren "Name=mL;Name=mL" (z.B. "n-C4=1.2;n-C6=6.25"), Ports aus
+        dosing: ansatz_ports carbonsaeuren. Menge 0 = Saeure entfaellt. Sie kommen an der Stelle "carbonsaeure" der
+        Reihenfolge, nacheinander in der Reihenfolge ihrer Ports, jede mit Wasser nachgespuelt."""
         volumes = {"leitsalz": vol_leitsalz, "wasser": vol_wasser, "carbonsaeure": vol_carbonsaeure}
         keys = [k.strip().lower() for k in str(order).split(",") if k.strip()]
 
@@ -690,6 +716,8 @@ class ValveDosingMixIn:
                                  "Konfiguration stehen")
             parsed = []
             for label, key, volume in ((*self.ANSATZ_ADDITIONS[k], volumes[k]) for k in keys):
+                if key == "carbonsaeure":
+                    parsed.extend(einzelne_saeuren(settings))
                 volume_ml = _number_or_zero(volume)
                 if volume_ml < 0:
                     raise ValueError(f"{label}: Volumen {volume_ml} mL darf nicht negativ sein")
@@ -703,6 +731,31 @@ class ValveDosingMixIn:
                     raise ValueError(f"{label}: Volumen {volume_ml} mL, aber dosing: ansatz_ports hat keinen Port fuer {key}")
                 parsed.append((label, port, volume_ml))
             return parsed
+
+        def einzelne_saeuren(settings):
+            bekannt = {name.lower(): (name, port) for name, port in settings.carbonsaeuren.items()}
+            gewaehlt = []
+            for eintrag in str(saeuren or "").split(";"):
+                if not eintrag.strip():
+                    continue
+                name, trenner, volume = eintrag.partition("=")
+                name = name.strip()
+                if not trenner:
+                    raise ValueError(f"saeuren: {eintrag!r} ist nicht Name=mL")
+                volume_ml = _number_or_zero(volume.strip().replace(",", "."))
+                if volume_ml < 0:
+                    raise ValueError(f"Carbonsaeure {name}: Volumen {volume_ml} mL darf nicht negativ sein")
+                if volume_ml == 0:
+                    continue
+                if name.lower() not in bekannt:
+                    raise ValueError(f"Carbonsaeure {name}: steht nicht unter dosing: ansatz_ports carbonsaeuren "
+                                     f"(bekannt: {', '.join(settings.carbonsaeuren) or 'keine'})")
+                name, port = bekannt[name.lower()]
+                if not port:
+                    raise ValueError(f"Carbonsaeure {name}: Volumen {volume_ml} mL, aber kein Port eingetragen "
+                                     f"(dosing: ansatz_ports carbonsaeuren {name}: 0)")
+                gewaehlt.append((port, f"Carbonsaeure {name}", volume_ml))
+            return [(label, port, volume_ml) for port, label, volume_ml in sorted(gewaehlt)]
         return self.add_recipe_ph(additions, target_ph, tolerance, vol_gross, vol_klein, wait_s, target_volume, pause_s,
                                   start_volume, vol_naoh, title, min_fill_fraction=min_fill_fraction)
 

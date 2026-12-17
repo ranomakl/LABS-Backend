@@ -20,6 +20,17 @@ log_level: info
 # (Entscheidung 16.10.); Aenderung wird erst mit dem naechsten Backend-Start wirksam.
 step_mode: true
 
+# Aufzeichnung der Messwerte (17.12.2026, Vorgabe: bei ALLEN Versuchen ein Wert alle 5 s). Gilt fuer jede Routine
+# dieser Config; eine Routine kann einzelne Eintraege mit einem eigenen Block `aufzeichnung:` ueberschreiben
+# (takt_s: 0 = diese Routine schreibt wieder jeden Messwert). Die Geraete werden unveraendert oft abgefragt
+# (Monitoring, Regelung, Fehlererkennung) - verdichtet wird nur, was in values.json / Rohwerte-CSV landet.
+# Erster und letzter Messwert bleiben unveraendert, Texte (Status, Einheit) stehen nur bei Aenderung drin.
+aufzeichnung:
+  takt_s: 5                  # ein Wert je Messgroesse alle 5 s
+  mittelwert: true           # Mittelwert der Messungen im Takt (false = letzter Wert im Takt)
+  nur_bei_messung:           # GC-Werte: jeder einzeln mit seinem Zeitstempel, nie gemittelt
+    - "microgc.gc_*"
+
 devices:
 
   psu1:
@@ -535,10 +546,11 @@ experiments:
       - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
   # 01.12.2026 Langzeitlauf (72 h): dieselbe Routine wie kolbe_elektrolyse_2k, aber mit verdichteter
-  # Aufzeichnung. Eigener Name, damit kolbe_elektrolyse_2k unveraendert jeden Messwert schreibt.
+  # Aufzeichnung. Seit 17.12.2026 gilt der 5-s-Takt fuer alle Routinen (Block `aufzeichnung:` oben in dieser
+  # Datei); nur diese Routine hat zusaetzlich: keine normierten GC-Werte, Zwischenspeichern, gedrosselte Logs.
   kolbe_elektrolyse_2k_lang:
-    # Nur diese Routine: verdichtete Aufzeichnung (values.json, Rohwerte-CSV, Bericht). Die Geraete werden
-    # unveraendert oft abgefragt (Monitoring, Ladung, Fehlererkennung). takt_s: 0 = jeder Messwert.
+    # Ueberschreibt/ergaenzt den Standard von oben. Die Geraete werden unveraendert oft abgefragt
+    # (Monitoring, Ladung, Fehlererkennung). takt_s: 0 = jeder Messwert.
     aufzeichnung:
       takt_s: 5                  # ein Wert je Observable alle 5 s (z.B. 60 = einer pro Minute)
       mittelwert: true           # true = Mittelwert der Messungen im Takt, false = letzter Wert im Takt

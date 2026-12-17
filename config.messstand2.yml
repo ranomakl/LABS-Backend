@@ -22,6 +22,17 @@ log_level: info
 # Wie am Messstand I seit 16.10.2026 eingeschaltet.
 step_mode: true
 
+# Aufzeichnung der Messwerte (17.12.2026, Vorgabe: bei ALLEN Versuchen ein Wert alle 5 s). Gilt fuer jede Routine
+# dieser Config; eine Routine kann einzelne Eintraege mit einem eigenen Block `aufzeichnung:` ueberschreiben
+# (takt_s: 0 = diese Routine schreibt wieder jeden Messwert). Die Geraete werden unveraendert oft abgefragt
+# (Monitoring, Regelung, Fehlererkennung) - verdichtet wird nur, was in values.json / Rohwerte-CSV landet.
+# Erster und letzter Messwert bleiben unveraendert, Texte (Status, Einheit) stehen nur bei Aenderung drin.
+aufzeichnung:
+  takt_s: 5                  # ein Wert je Messgroesse alle 5 s
+  mittelwert: true           # Mittelwert der Messungen im Takt (false = letzter Wert im Takt)
+  nur_bei_messung:           # GC-Werte: jeder einzeln mit seinem Zeitstempel, nie gemittelt
+    - "microgc.gc_*"
+
 devices:
 
   valve1:
@@ -75,8 +86,22 @@ devices:
         saeure_stark: 5
       # Feste Zugaben des Ansatzes (Routine ansatz), ebenfalls fest - im Frontend nur Volumina.
       ansatz_ports:
-        carbonsaeure: 6
         leitsalz: 7
+        # Einzelne Carbonsaeuren (Vorgabe 17.12.2026): REINE Saeure je Port, Name wie im Versuchsplan (Zeile
+        # "Carboxylic acid(s)"). HIER steht, welche Saeure an welchem Port haengt - beim Umstecken die Zahl aendern,
+        # 0 = nicht angesteckt. Zugegeben wird in der Reihenfolge der Ports, jede Saeure mit Wasser nachgespuelt.
+        # Frei sind 14 und 15 (16 = Cyclohexan). Eine weitere Saeure: hier eine Zeile, in den Routinen ansatz,
+        # ansatz_neu, gesamtversuch_1k(_ohne_gc) ein Feld vol_..., und im Frontend unter stoffe: Dichte und Molmasse
+        # (app/experiments/versuchsplan_vorlagen/kolbe_msii_v1.yml - dort rechnet der Excel-Upload die Volumina).
+        # Die Belegung unten ist ein VORSCHLAG vom 17.12.2026 und noch nicht am Ventil nachgesehen.
+        carbonsaeuren:
+          C2: 6       # Essigsaeure
+          C3: 8       # Propionsaeure
+          n-C4: 9     # Buttersaeure
+          n-C5: 10    # Valeriansaeure
+          n-C6: 11    # Capronsaeure
+          n-C7: 12    # Oenanthsaeure
+          n-C8: 13    # Caprylsaeure
 
 
   # 30.11.2026 Longer WT600-2J als Anolyt-Pumpe fuers Gashandling (beim Gas-Spuelen laufen lassen, Rate wie im
@@ -428,18 +453,33 @@ experiments:
   #         Routine lehnt den Start ab. Die Einzelroutine ph_regelung behaelt ihre Felder (dort gibt es kein vol_naoh).
   # VOR dem ersten Ventilschritt wird gerechnet: passen die festen Zugaben + Spuelwasser nicht ins Zielvolumen,
   # bewegt sich nichts, Lauf endet als Failed. Abbrueche in der Regelung: siehe ph_regelung.
+  # 17.12.2026 (Feedback Labor zur Excel), gilt fuer ansatz, ansatz_neu und beide Gesamtroutinen:
+  #   - Carbonsaeuren EINZELN: je Saeure ein Feld vol_... (mL reine Saeure, 0 = entfaellt), Ports unter dosing:
+  #     ansatz_ports carbonsaeuren; Zugabe in der Reihenfolge der Ports, jede mit Wasser nachgespuelt. Die frueher
+  #     fertige Mischung an Port 6 (vol_carbonsaeure) gibt es nicht mehr.
+  #   - vol_wasser entfaellt: Wasser kommt nur noch ueber den Mindestfuellstand (nach dem NaOH auffuellen auf 60 %
+  #     des Zielvolumens, min_fill_fraction: 0.6 - jetzt auch in ansatz) und das Auffuellen am Ende.
+  #   - fest, keine Felder mehr: Toleranz 0,3 pH (auch in ph_regelung), Pause zwischen den Zugaben 1 s,
+  #     Spannungsgrenze 48 V (alle Elektrolyse-Routinen; test_psu_output behaelt sein Feld).
+  #   Die Mengen rechnet der Excel-Upload im Frontend aus den Konzentrationen des Versuchsplans:
+  #     Saeure i [mL] = Anteil_i x c_Saeure x V / 1000 x Molmasse_i / Dichte_i   (Anteil = Ratio_i / Summe der Ratio)
+  #     vol_leitsalz  = c_Leitsalz x V / 1          (Vorratsloesung 1 mol/L)
+  #     vol_naoh      = c_Saeure x V / (10 x 2)     (10 M NaOH, HALBE aequimolare Menge - so vom Labor vorgegeben)
   ansatz:
     conditions:
     stopconditions:
     parameters:
       vol_leitsalz: [float, mL]
-      vol_wasser: [float, mL]
-      vol_carbonsaeure: [float, mL]
+      vol_c2: [float, mL]
+      vol_c3: [float, mL]
+      vol_nc4: [float, mL]
+      vol_nc5: [float, mL]
+      vol_nc6: [float, mL]
+      vol_nc7: [float, mL]
+      vol_nc8: [float, mL]
       vol_naoh: [float, mL]
       ziel_ph: [float, pH]
-      toleranz: [float, pH]
       zielvolumen: [float, mL]
-      pause_zugabe: [float, s]
     observables:
       - [liquiline, ph_value, float, pH]
       - [liquiline, ph_status, str, ""]
@@ -453,7 +493,7 @@ experiments:
       - [pump1, dosing_flow_ml_min, float, mL/min]
     commands:
       - [liquiline, start_measuring, [], { interval: 2.0 }]
-      - [pump1, prepare_solution, [], { vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_carbonsaeure: "{vol_carbonsaeure}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "= {vol_naoh} / 1.04 * 0.05", vol_klein: "= {vol_naoh} / 1.04 * 0.01", wait_s: 15, target_volume: "{zielvolumen}", pause_s: "{pause_zugabe}" }]
+      - [pump1, prepare_solution, [], { vol_leitsalz: "{vol_leitsalz}", saeuren: "C2={vol_c2};C3={vol_c3};n-C4={vol_nc4};n-C5={vol_nc5};n-C6={vol_nc6};n-C7={vol_nc7};n-C8={vol_nc8}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: 0.3, vol_gross: "= {vol_naoh} / 1.04 * 0.05", vol_klein: "= {vol_naoh} / 1.04 * 0.01", wait_s: 15, target_volume: "{zielvolumen}", pause_s: 1, min_fill_fraction: 0.6 }]
 
   # ---- Ansatz NEU: gleiche Routine, andere Reihenfolge der festen Zugaben (23.11.2026) -------------------
   # Wie ansatz, nur: Carbonsaeure (Port 6) -> Leitsalz Na2SO4 (Port 7) -> Wasser -> NaOH (Port 4), dann wie oben
@@ -466,14 +506,17 @@ experiments:
     conditions:
     stopconditions:
     parameters:
-      vol_carbonsaeure: [float, mL]
+      vol_c2: [float, mL]
+      vol_c3: [float, mL]
+      vol_nc4: [float, mL]
+      vol_nc5: [float, mL]
+      vol_nc6: [float, mL]
+      vol_nc7: [float, mL]
+      vol_nc8: [float, mL]
       vol_leitsalz: [float, mL]
-      vol_wasser: [float, mL]
       vol_naoh: [float, mL]
       ziel_ph: [float, pH]
-      toleranz: [float, pH]
       zielvolumen: [float, mL]
-      pause_zugabe: [float, s]
     observables:
       - [liquiline, ph_value, float, pH]
       - [liquiline, ph_status, str, ""]
@@ -487,13 +530,14 @@ experiments:
       - [pump1, dosing_flow_ml_min, float, mL/min]
     commands:
       - [liquiline, start_measuring, [], { interval: 2.0 }]
-      - [pump1, prepare_solution, [], { order: "carbonsaeure,leitsalz,wasser", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_carbonsaeure: "{vol_carbonsaeure}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "= {vol_naoh} / 1.04 * 0.05", vol_klein: "= {vol_naoh} / 1.04 * 0.01", wait_s: 15, target_volume: "{zielvolumen}", pause_s: "{pause_zugabe}", title: "Ansatz neu", min_fill_fraction: 0.6 }]
+      - [pump1, prepare_solution, [], { order: "carbonsaeure,leitsalz,wasser", vol_leitsalz: "{vol_leitsalz}", saeuren: "C2={vol_c2};C3={vol_c3};n-C4={vol_nc4};n-C5={vol_nc5};n-C6={vol_nc6};n-C7={vol_nc7};n-C8={vol_nc8}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: 0.3, vol_gross: "= {vol_naoh} / 1.04 * 0.05", vol_klein: "= {vol_naoh} / 1.04 * 0.01", wait_s: 15, target_volume: "{zielvolumen}", pause_s: 1, title: "Ansatz neu", min_fill_fraction: 0.6 }]
 
   # ---- Schlaeuche fuellen vor dem ersten Ansatz (10.11.2026) -------------------------------------------------
   # Auslauf in ein Becherglas! Erst 'vol_wasser' mL Wasser (Wasserweg + Schlauch zum Reaktor luftfrei), dann je
   # Port 'vol_je_port' mL seiner Chemikalie (fuellt die Zuleitung Vorratsgefaess -> Ventil), jeweils mit Wasser
   # nachgespuelt - danach steht der Schlauch zum Reaktor wieder auf Wasser. Nicht genutzte Ports = 0.
-  # Sechs Port-Felder (a..f) fuer alle Chemikalien-Ports 2..7 (11.11.2026: auch 6 Carbonsaeure, 7 Leitsalz).
+  # Zwoelf Port-Felder (a..l) fuer alle Chemikalien-Ports (17.12.2026: 2-5 pH, 7 Leitsalz, dazu die einzelnen
+  # Carbonsaeuren; vorher sechs Felder a..f).
   # Richtwert: 2 mL je Port reichen fuer etwa 1 m Zuleitung (1,65 mm innen). Danach Auslauf in den Reaktor, ansatz.
   vorfuellen:
     conditions:
@@ -506,6 +550,12 @@ experiments:
       port_d: [float, ""]
       port_e: [float, ""]
       port_f: [float, ""]
+      port_g: [float, ""]
+      port_h: [float, ""]
+      port_i: [float, ""]
+      port_j: [float, ""]
+      port_k: [float, ""]
+      port_l: [float, ""]
       vol_je_port: [float, mL]
     observables:
       - [valve1, position, str, ""]
@@ -515,7 +565,7 @@ experiments:
       - [pump1, flushed_ml, float, mL]
       - [pump1, dosing_flow_ml_min, float, mL/min]
     commands:
-      - [pump1, add_recipe, [], { additions: "Wasser={vol_wasser};{port_a}:{vol_je_port};{port_b}:{vol_je_port};{port_c}:{vol_je_port};{port_d}:{vol_je_port};{port_e}:{vol_je_port};{port_f}:{vol_je_port}", target_volume: 0, pause_s: 0, title: Vorfuellen }]
+      - [pump1, add_recipe, [], { additions: "Wasser={vol_wasser};{port_a}:{vol_je_port};{port_b}:{vol_je_port};{port_c}:{vol_je_port};{port_d}:{vol_je_port};{port_e}:{vol_je_port};{port_f}:{vol_je_port};{port_g}:{vol_je_port};{port_h}:{vol_je_port};{port_i}:{vol_je_port};{port_j}:{vol_je_port};{port_k}:{vol_je_port};{port_l}:{vol_je_port}", target_volume: 0, pause_s: 0, title: Vorfuellen }]
 
   # ---- pH-Regelung (11.11.2026, fachliche Vorgabe) --------------------------------------------------------
   # Nur die pH-Regelung plus Auffuellen, keine festen Zugaben. Flaschen fest aus dosing: ph_ports (nicht im
@@ -541,7 +591,6 @@ experiments:
     stopconditions:
     parameters:
       ziel_ph: [float, pH]
-      toleranz: [float, pH]
       vol_gross: [float, mL]
       vol_klein: [float, mL]
       wartezeit_ph_messung: [float, s]
@@ -560,7 +609,7 @@ experiments:
       - [pump1, dosing_flow_ml_min, float, mL/min]
     commands:
       - [liquiline, start_measuring, [], { interval: 2.0 }]
-      - [pump1, regulate_ph, [], { target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", start_volume: "{startvolumen}", min_fill_fraction: 0.6 }]
+      - [pump1, regulate_ph, [], { target_ph: "{ziel_ph}", tolerance: 0.3, vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", start_volume: "{startvolumen}", min_fill_fraction: 0.6 }]
 
   # Erst die Geraetetests (test_...), dann die Versuchsschritte. Geaenderte Routinen bekommen einen
   # neuen Namen (das Frontend aktualisiert eine einmal geladene Routine nicht).
@@ -664,7 +713,6 @@ experiments:
     stopconditions:
     parameters:
       current: [float, A]
-      max_voltage: [float, V]
       minutes: [float, min]
       rate: [float, mL/min]
     observables:
@@ -686,7 +734,7 @@ experiments:
       - [mfc2, open_valve, [], {}]
       - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
       - [anolyte_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
-      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
+      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: 48, minutes: "{minutes}" }]
 
   # Wie elektrolyse PLUS microGC-Messplan (wie kolbe_elektrolyse_gc an Messstand I). `gc_messungen`: 0 = DURCHGEHEND
   # (01.12.2026: immer wenn der GC bereit ist, naechster Lauf, bis `minutes` um sind, ~alle 8 min); ganze Zahl N = N Messungen gleichmaessig ueber `minutes` (seit 17.12.2026, vorher
@@ -701,7 +749,6 @@ experiments:
       versuch: [str, ""]
       gc_messungen: [str, "Anzahl, 0 = durchgehend"]
       current: [float, A]
-      max_voltage: [float, V]
       minutes: [float, min]
       rate: [float, mL/min]
     observables:
@@ -736,7 +783,7 @@ experiments:
       - [mfc2, open_valve, [], {}]
       - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
       - [anolyte_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
-      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
+      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: 48, minutes: "{minutes}" }]
       - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
   # ===========================================================================================
@@ -901,7 +948,6 @@ experiments:
       versuch: [str, ""]
       gc_messungen: [str, "Anzahl, 0 = durchgehend"]
       current: [float, A]
-      max_voltage: [float, V]
       minutes: [float, min]
       rate: [float, mL/min]
     observables:
@@ -936,7 +982,7 @@ experiments:
       - [mfc2, open_valve, [], {}]
       - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
       - [anolyte_pump, run_and_stop, [], { rate: "{rate}", minutes: "{minutes}" }]
-      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
+      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: 48, minutes: "{minutes}" }]
       - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
   # Parameter in der Reihenfolge des Ablaufs. `rate` ist die Flussrate der WT600 fuer Spuelung und Elektrolyse
@@ -950,27 +996,29 @@ experiments:
     stopconditions:
     parameters:
       versuch: [str, ""]
-      vol_carbonsaeure: [float, mL]
+      vol_c2: [float, mL]
+      vol_c3: [float, mL]
+      vol_nc4: [float, mL]
+      vol_nc5: [float, mL]
+      vol_nc6: [float, mL]
+      vol_nc7: [float, mL]
+      vol_nc8: [float, mL]
       vol_leitsalz: [float, mL]
-      vol_wasser: [float, mL]
       vol_naoh: [float, mL]
       ziel_ph: [float, pH]
-      toleranz: [float, pH]
       zielvolumen: [float, mL]
-      pause_zugabe: [float, s]
       rate: [float, mL/min]
       spuel_gasrate: [float, mL/min]
       spuel_minuten: [float, min]
       current: [float, A]
-      max_voltage: [float, V]
       minutes: [float, min]
       gc_messungen: [str, "Anzahl, 0 = durchgehend"]
     observables:
     commands:
-      - [ansatz_neu, { vol_carbonsaeure: "{vol_carbonsaeure}", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", toleranz: "{toleranz}", zielvolumen: "{zielvolumen}", pause_zugabe: "{pause_zugabe}" }]
+      - [ansatz_neu, { vol_c2: "{vol_c2}", vol_c3: "{vol_c3}", vol_nc4: "{vol_nc4}", vol_nc5: "{vol_nc5}", vol_nc6: "{vol_nc6}", vol_nc7: "{vol_nc7}", vol_nc8: "{vol_nc8}", vol_leitsalz: "{vol_leitsalz}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", zielvolumen: "{zielvolumen}" }]
       - [gv_gas_spuelung, { gasrate: "{spuel_gasrate}", minutes: "{spuel_minuten}", rate: "{rate}" }]
       - [gas_messweg, {}]
-      - [gv_elektrolyse_gc, { versuch: "{versuch}", gc_messungen: "{gc_messungen}", current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}", rate: "{rate}" }]
+      - [gv_elektrolyse_gc, { versuch: "{versuch}", gc_messungen: "{gc_messungen}", current: "{current}", minutes: "{minutes}", rate: "{rate}" }]
       - [posthandling, { zielvolumen: "{zielvolumen}" }]
 
   # GESAMTVERSUCH Einkammer OHNE microGC (Vorgabe 17.12.2026): wie gesamtversuch_1k, aber die Elektrolyse laeuft
@@ -982,7 +1030,6 @@ experiments:
     stopconditions:
     parameters:
       current: [float, A]
-      max_voltage: [float, V]
       minutes: [float, min]
       rate: [float, mL/min]
     observables:
@@ -1004,31 +1051,33 @@ experiments:
       - [mfc2, open_valve, [], {}]
       - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
       - [anolyte_pump, run_and_stop, [], { rate: "{rate}", minutes: "{minutes}" }]
-      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
+      - [psu1, output_constant_current, [], { current: "{current}", max_voltage: 48, minutes: "{minutes}" }]
 
   gesamtversuch_1k_ohne_gc:
     teilschritt_plots: true   # Monitoring: je Teilschritt nur dessen Kurven und Zeit (17.12.2026)
     conditions:
     stopconditions:
     parameters:
-      vol_carbonsaeure: [float, mL]
+      vol_c2: [float, mL]
+      vol_c3: [float, mL]
+      vol_nc4: [float, mL]
+      vol_nc5: [float, mL]
+      vol_nc6: [float, mL]
+      vol_nc7: [float, mL]
+      vol_nc8: [float, mL]
       vol_leitsalz: [float, mL]
-      vol_wasser: [float, mL]
       vol_naoh: [float, mL]
       ziel_ph: [float, pH]
-      toleranz: [float, pH]
       zielvolumen: [float, mL]
-      pause_zugabe: [float, s]
       rate: [float, mL/min]
       spuel_gasrate: [float, mL/min]
       spuel_minuten: [float, min]
       current: [float, A]
-      max_voltage: [float, V]
       minutes: [float, min]
     observables:
     commands:
-      - [ansatz_neu, { vol_carbonsaeure: "{vol_carbonsaeure}", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", toleranz: "{toleranz}", zielvolumen: "{zielvolumen}", pause_zugabe: "{pause_zugabe}" }]
+      - [ansatz_neu, { vol_c2: "{vol_c2}", vol_c3: "{vol_c3}", vol_nc4: "{vol_nc4}", vol_nc5: "{vol_nc5}", vol_nc6: "{vol_nc6}", vol_nc7: "{vol_nc7}", vol_nc8: "{vol_nc8}", vol_leitsalz: "{vol_leitsalz}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", zielvolumen: "{zielvolumen}" }]
       - [gv_gas_spuelung, { gasrate: "{spuel_gasrate}", minutes: "{spuel_minuten}", rate: "{rate}" }]
       - [gas_messweg, {}]
-      - [gv_elektrolyse, { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}", rate: "{rate}" }]
+      - [gv_elektrolyse, { current: "{current}", minutes: "{minutes}", rate: "{rate}" }]
       - [posthandling, { zielvolumen: "{zielvolumen}" }]
