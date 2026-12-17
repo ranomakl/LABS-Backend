@@ -100,3 +100,55 @@ class GesamtversuchConfigTests(unittest.TestCase):
             self.assertEqual(experiments[baustein]["observables"], experiments[original]["observables"])
             self.assertEqual(ohne_pumpe_und_ruecksteller(experiments[baustein]["commands"]),
                              ohne_pumpe_und_ruecksteller(experiments[original]["commands"]))
+
+
+class GesamtversuchOhneGcTests(unittest.TestCase):
+    """17.12.2026: gesamtversuch_1k_ohne_gc - dieselbe Kette ohne microGC (ein GC fuer zwei Messstaende)."""
+    KETTE = ["ansatz_neu", "gv_gas_spuelung", "gas_messweg", "gv_elektrolyse", "posthandling"]
+
+    def test_beide_configs_gleich(self):
+        real, dummy = (_config(name)["experiments"] for name in CONFIGS)
+        for name in ("gv_elektrolyse", "gesamtversuch_1k_ohne_gc"):
+            self.assertEqual(real[name], dummy[name], name)
+
+    def test_kette_und_parameter(self):
+        for config_name in CONFIGS:
+            experiments = _config(config_name)["experiments"]
+            reihenfolge = list(experiments)
+            routine = experiments["gesamtversuch_1k_ohne_gc"]
+            parameter = set(routine["parameters"])
+            self.assertEqual([command[0] for command in routine["commands"]], self.KETTE)
+            benutzt = set()
+            for unterroutine, kwargs in routine["commands"]:
+                self.assertLess(reihenfolge.index(unterroutine), reihenfolge.index("gesamtversuch_1k_ohne_gc"))
+                self.assertEqual(set(kwargs), set(experiments[unterroutine]["parameters"] or {}), unterroutine)
+                for wert in kwargs.values():
+                    benutzt.update(_platzhalter(wert))
+            self.assertEqual(benutzt, parameter)
+            mit_gc = experiments["gesamtversuch_1k"]["parameters"]
+            self.assertEqual(list(routine["parameters"].items()),
+                             [(k, v) for k, v in mit_gc.items() if k not in ("versuch", "gc_messungen")])
+
+    def _geraete(self, experiments, name):
+        geraete = set()
+        for command in experiments[name]["commands"]:
+            if len(command) == 2:
+                geraete |= self._geraete(experiments, command[0])
+            else:
+                geraete.add(command[0])
+        for observable in experiments[name].get("observables") or []:
+            geraete.add(observable[0])
+        return geraete
+
+    def test_microgc_wird_nirgends_benutzt(self):
+        for config_name in CONFIGS:
+            experiments = _config(config_name)["experiments"]
+            self.assertNotIn("microgc", self._geraete(experiments, "gesamtversuch_1k_ohne_gc"))
+            self.assertIn("microgc", self._geraete(experiments, "gesamtversuch_1k"))
+
+    def test_baustein_ist_gv_elektrolyse_gc_ohne_gc(self):
+        experiments = _config(CONFIGS[0])["experiments"]
+        mit, ohne = experiments["gv_elektrolyse_gc"], experiments["gv_elektrolyse"]
+        self.assertEqual(ohne["commands"], [c for c in mit["commands"] if c[0] != "microgc"])
+        self.assertEqual(ohne["observables"], [o for o in mit["observables"] if o[0] != "microgc"])
+        self.assertEqual(ohne["parameters"], {k: v for k, v in mit["parameters"].items() if k not in ("versuch", "gc_messungen")})

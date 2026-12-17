@@ -99,3 +99,19 @@ Ein erster Versuch (gv-test-1, 15.12.) zaehlt nicht: der Laptop ging nach einer 
 
 An der Anlage noch NICHT gelaufen. Vorher einzeln pruefen: posthandling (am 10.12. an der Anlage wegen eines
 tauben USB-Ports abgebrochen, docs/usb_port_taub_10-12-2026.md) und elektrolyse_gc.
+
+## 7. Gesamtversuch ohne microGC (17.12.2026)
+
+Grund: Es gibt nur EINEN microGC fuer zwei Messstaende, die teils parallel laufen.
+
+Routine `gesamtversuch_1k_ohne_gc`: dieselbe Kette wie gesamtversuch_1k, aber Schritt 4 ist der Baustein
+`gv_elektrolyse` (= gv_elektrolyse_gc ohne microGC). Die Routine benutzt den microGC gar nicht - sie laeuft auch,
+wenn er am anderen Messstand misst, aus ist oder beim Backend-Start gefehlt hat.
+
+- Parameter: 25 statt 27, es entfallen `versuch` und `gc_messungen`. Alles andere ist gleich.
+- Excel-Upload: belegt 9 Felder vor (wie oben, ohne versuch und gc_messungen).
+- Ergebnis-Download: derselbe Block wie gesamtversuch_1k (Nullpunkt Netzteil an).
+- Ende der Elektrolyse: ohne GC-Abschlussmessung, das Post-Handling beginnt direkt nach `minutes`.
+
+Tests: backend/test/test_gesamtversuch.py (GesamtversuchOhneGcTests, 4 Tests), Frontend tests/test_versuchsplan.py.
+Gegen die Dummys und an der Anlage noch NICHT gelaufen.
