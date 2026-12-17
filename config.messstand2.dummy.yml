@@ -374,6 +374,10 @@ experiments:
   # vol_naoh = aequimolare Menge 10 M NaOH zur Carbonsaeure, VON HAND gerechnet (Vorgabe: 1 M CA auf 100 mL
   #         Gesamtvolumen -> 10 mL 10 M NaOH).
   # Jede Chemikalien-Zugabe und jede Dose wird mit der Spuelmenge Wasser nachgespuelt (zaehlt zum Volumen).
+  # 17.12.2026 (Vorgabe Labor): die Regelparameter sind in ansatz, ansatz_neu und den Gesamtroutinen FEST, keine
+  #         Felder mehr: Wartezeit vor der pH-Messung 15 s; grosse Dosis = vol_naoh / 1,04 x 0,05 (5 %),
+  #         kleine Dosis = vol_naoh / 1,04 x 0,01 (1 %). Ohne NaOH (vol_naoh 0) gibt es keine Dosis -> die
+  #         Routine lehnt den Start ab. Die Einzelroutine ph_regelung behaelt ihre Felder (dort gibt es kein vol_naoh).
   # VOR dem ersten Ventilschritt wird gerechnet: passen die festen Zugaben + Spuelwasser nicht ins Zielvolumen,
   # bewegt sich nichts, Lauf endet als Failed. Abbrueche in der Regelung: siehe ph_regelung.
   ansatz:
@@ -386,9 +390,6 @@ experiments:
       vol_naoh: [float, mL]
       ziel_ph: [float, pH]
       toleranz: [float, pH]
-      vol_gross: [float, mL]
-      vol_klein: [float, mL]
-      wartezeit_ph_messung: [float, s]
       zielvolumen: [float, mL]
       pause_zugabe: [float, s]
     observables:
@@ -404,7 +405,7 @@ experiments:
       - [pump1, dosing_flow_ml_min, float, mL/min]
     commands:
       - [liquiline, start_measuring, [], { interval: 2.0 }]
-      - [pump1, prepare_solution, [], { vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_carbonsaeure: "{vol_carbonsaeure}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", pause_s: "{pause_zugabe}" }]
+      - [pump1, prepare_solution, [], { vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_carbonsaeure: "{vol_carbonsaeure}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "= {vol_naoh} / 1.04 * 0.05", vol_klein: "= {vol_naoh} / 1.04 * 0.01", wait_s: 15, target_volume: "{zielvolumen}", pause_s: "{pause_zugabe}" }]
 
   # ---- Ansatz NEU: gleiche Routine, andere Reihenfolge der festen Zugaben (23.11.2026) -------------------
   # Wie ansatz, nur: Carbonsaeure (Port 6) -> Leitsalz Na2SO4 (Port 7) -> Wasser -> NaOH (Port 4), dann wie oben
@@ -420,9 +421,6 @@ experiments:
       vol_naoh: [float, mL]
       ziel_ph: [float, pH]
       toleranz: [float, pH]
-      vol_gross: [float, mL]
-      vol_klein: [float, mL]
-      wartezeit_ph_messung: [float, s]
       zielvolumen: [float, mL]
       pause_zugabe: [float, s]
     observables:
@@ -438,7 +436,7 @@ experiments:
       - [pump1, dosing_flow_ml_min, float, mL/min]
     commands:
       - [liquiline, start_measuring, [], { interval: 2.0 }]
-      - [pump1, prepare_solution, [], { order: "carbonsaeure,leitsalz,wasser", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_carbonsaeure: "{vol_carbonsaeure}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wait_s: "{wartezeit_ph_messung}", target_volume: "{zielvolumen}", pause_s: "{pause_zugabe}", title: "Ansatz neu", min_fill_fraction: 0.6 }]
+      - [pump1, prepare_solution, [], { order: "carbonsaeure,leitsalz,wasser", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_carbonsaeure: "{vol_carbonsaeure}", vol_naoh: "{vol_naoh}", target_ph: "{ziel_ph}", tolerance: "{toleranz}", vol_gross: "= {vol_naoh} / 1.04 * 0.05", vol_klein: "= {vol_naoh} / 1.04 * 0.01", wait_s: 15, target_volume: "{zielvolumen}", pause_s: "{pause_zugabe}", title: "Ansatz neu", min_fill_fraction: 0.6 }]
 
   # ---- Schlaeuche fuellen vor dem ersten Ansatz (10.11.2026) -------------------------------------------------
   # Auslauf in ein Becherglas! Erst 'vol_wasser' mL Wasser (Wasserweg + Schlauch zum Reaktor luftfrei), dann je
@@ -879,9 +877,6 @@ experiments:
       vol_naoh: [float, mL]
       ziel_ph: [float, pH]
       toleranz: [float, pH]
-      vol_gross: [float, mL]
-      vol_klein: [float, mL]
-      wartezeit_ph_messung: [float, s]
       zielvolumen: [float, mL]
       pause_zugabe: [float, s]
       rate: [float, mL/min]
@@ -893,7 +888,7 @@ experiments:
       gc_messungen: [str, "Anzahl, 0 = durchgehend"]
     observables:
     commands:
-      - [ansatz_neu, { vol_carbonsaeure: "{vol_carbonsaeure}", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", toleranz: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wartezeit_ph_messung: "{wartezeit_ph_messung}", zielvolumen: "{zielvolumen}", pause_zugabe: "{pause_zugabe}" }]
+      - [ansatz_neu, { vol_carbonsaeure: "{vol_carbonsaeure}", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", toleranz: "{toleranz}", zielvolumen: "{zielvolumen}", pause_zugabe: "{pause_zugabe}" }]
       - [gv_gas_spuelung, { gasrate: "{spuel_gasrate}", minutes: "{spuel_minuten}", rate: "{rate}" }]
       - [gas_messweg, {}]
       - [gv_elektrolyse_gc, { versuch: "{versuch}", gc_messungen: "{gc_messungen}", current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}", rate: "{rate}" }]
@@ -902,7 +897,7 @@ experiments:
   # GESAMTVERSUCH Einkammer OHNE microGC (Vorgabe 17.12.2026): wie gesamtversuch_1k, aber die Elektrolyse laeuft
   # ohne GC-Messplan (Baustein gv_elektrolyse = gv_elektrolyse_gc ohne microGC). Der microGC wird von dieser Routine
   # gar nicht benutzt - sie laeuft also auch, wenn er aus ist oder fehlt. Die Parameter `versuch` und `gc_messungen`
-  # entfallen (17 statt 19), alles andere ist gleich.
+  # entfallen (14 statt 16), alles andere ist gleich.
   gv_elektrolyse:
     conditions:
     stopconditions:
@@ -942,9 +937,6 @@ experiments:
       vol_naoh: [float, mL]
       ziel_ph: [float, pH]
       toleranz: [float, pH]
-      vol_gross: [float, mL]
-      vol_klein: [float, mL]
-      wartezeit_ph_messung: [float, s]
       zielvolumen: [float, mL]
       pause_zugabe: [float, s]
       rate: [float, mL/min]
@@ -955,7 +947,7 @@ experiments:
       minutes: [float, min]
     observables:
     commands:
-      - [ansatz_neu, { vol_carbonsaeure: "{vol_carbonsaeure}", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", toleranz: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wartezeit_ph_messung: "{wartezeit_ph_messung}", zielvolumen: "{zielvolumen}", pause_zugabe: "{pause_zugabe}" }]
+      - [ansatz_neu, { vol_carbonsaeure: "{vol_carbonsaeure}", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", toleranz: "{toleranz}", zielvolumen: "{zielvolumen}", pause_zugabe: "{pause_zugabe}" }]
       - [gv_gas_spuelung, { gasrate: "{spuel_gasrate}", minutes: "{spuel_minuten}", rate: "{rate}" }]
       - [gas_messweg, {}]
       - [gv_elektrolyse, { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}", rate: "{rate}" }]

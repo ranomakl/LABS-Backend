@@ -61,7 +61,23 @@ class GesamtversuchConfigTests(unittest.TestCase):
             self.assertEqual(schritte[name]["rate"], "{rate}", name)
         # 17.12.2026: das Post-Handling rechnet alles aus dem Zielvolumen des Ansatzes
         self.assertEqual(schritte["posthandling"], {"zielvolumen": "{zielvolumen}"})
-        self.assertEqual(len(_config(CONFIGS[0])["experiments"]["gesamtversuch_1k"]["parameters"]), 19)
+        self.assertEqual(len(_config(CONFIGS[0])["experiments"]["gesamtversuch_1k"]["parameters"]), 16)
+
+    def test_regelparameter_der_ph_regelung_sind_fest(self):
+        # 17.12.2026: Wartezeit 15 s, grosse Dosis 5 % und kleine Dosis 1 % von vol_naoh / 1,04 - keine Felder mehr
+        from backend.experiments.experimentfactory import rechnen
+        for config_name in CONFIGS:
+            experiments = _config(config_name)["experiments"]
+            for name in ("ansatz", "ansatz_neu", "gesamtversuch_1k", "gesamtversuch_1k_ohne_gc"):
+                for feld in ("vol_gross", "vol_klein", "wartezeit_ph_messung"):
+                    self.assertNotIn(feld, experiments[name]["parameters"], name)
+            for name in ("ansatz", "ansatz_neu"):
+                (befehl,) = [c for c in experiments[name]["commands"] if c[1] == "prepare_solution"]
+                kwargs = befehl[3]
+                self.assertEqual(kwargs["wait_s"], 15)
+                self.assertEqual(rechnen(kwargs["vol_gross"][1:].format(vol_naoh=10)), 0.4808)
+                self.assertEqual(rechnen(kwargs["vol_klein"][1:].format(vol_naoh=10)), 0.0962)
+            self.assertIn("vol_gross", experiments["ph_regelung"]["parameters"])
 
     def test_bausteine_sind_kettentauglich(self):
         config = _config(CONFIGS[0])
