@@ -945,6 +945,7 @@ experiments:
   # elektrolyse_gc (gc_messungen: 0 = durchgehend, N = N Messungen gleichmaessig verteilt, "0;10;20" = Plan), Post-Handling wie
   # posthandling (seit 17.12.2026 alles aus `zielvolumen` berechnet, keine eigenen Felder mehr).
   gesamtversuch_1k:
+    teilschritt_plots: true   # Monitoring: je Teilschritt nur dessen Kurven und Zeit (17.12.2026)
     conditions:
     stopconditions:
     parameters:
@@ -1006,6 +1007,7 @@ experiments:
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
 
   gesamtversuch_1k_ohne_gc:
+    teilschritt_plots: true   # Monitoring: je Teilschritt nur dessen Kurven und Zeit (17.12.2026)
     conditions:
     stopconditions:
     parameters:

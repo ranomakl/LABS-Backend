@@ -65,6 +65,9 @@ class FakeSetup:
     MAX_UPDATES_PER_OBSERVABLE = Setup.MAX_UPDATES_PER_OBSERVABLE
     _planned_duration_s = Setup._planned_duration_s
     _TIME_UNITS_S = Setup._TIME_UNITS_S
+    _teilschritt = Setup._teilschritt                    # 17.12.2026: Teilschritt einer Kette (hier: keiner)
+    _laufender_schritt = staticmethod(Setup._laufender_schritt)
+    _schritt_dauer_s = Setup._schritt_dauer_s
 
     def __init__(self, geraet, experiment):
         self.devices_and_channels = {"geraet": geraet}

@@ -175,6 +175,8 @@ class Setup(IObserver, StateMachineMixIn, BaseObservable):
             "step_mode": self.step_mode,
             "finished_runs": index + 1 if current is None else index,
             "next_experiment_name": order[index + 1] if index + 1 < len(order) else "",
+            # 17.12.2026: laufender Teilschritt einer Kette (z.B. gesamtversuch_1k), s. _teilschritt
+            "teilschritt": self._teilschritt(current),
         }
 
     def remote_get_experiment_types(self):
@@ -219,6 +221,54 @@ class Setup(IObserver, StateMachineMixIn, BaseObservable):
                 continue
         return total
 
+    @classmethod
+    def _schritt_dauer_s(cls, experiment):
+        """Geplante Dauer eines Teilschritts: sein Parameter `minutes`, sonst None (z.B. Ansatz, Post-Handling -
+        dort haengt die Dauer von der Regelung bzw. von berechneten Zeiten ab)."""
+        try:
+            wert, einheit = (getattr(experiment, "parameters", None) or {})["minutes"]
+            return float(wert) * cls._TIME_UNITS_S[str(einheit).strip().lower()]
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _laufender_schritt(experiment):
+        """(Unterroutine, Nummer ab 1, Anzahl) des gerade laufenden Schritts einer Kette, sonst None.
+        Schritte sind die Unterroutinen in der Reihenfolge der Config."""
+        schritte = [c for c in (getattr(experiment, "commands", None) or []) if not isinstance(c, (tuple, list))]
+        for nummer, schritt in enumerate(schritte, start=1):
+            if schritt.state.__name__ == "Running":
+                return schritt, nummer, len(schritte)
+        return None
+
+    def _teilschritt(self, experiment):
+        """17.12.2026 (Wunsch Gesamtversuch): welcher Teilschritt einer Kette laeuft gerade - fuer die Anzeige
+        ("Schritt 4 von 5: gv_elektrolyse_gc") und, bei Routinen mit `teilschritt_plots: true`, fuer die Kurven
+        (nur die Observablen des laufenden Teilschritts, ab dessen Start). None, wenn die laufende Routine keine
+        Unterroutinen hat oder gerade keine laeuft."""
+        if experiment is None:
+            return None
+        gefunden = self._laufender_schritt(experiment)
+        if gefunden is None:
+            return None
+        schritt, nummer, anzahl = gefunden
+        dauer = self._schritt_dauer_s(schritt)
+        info = {
+            "name": schritt.factory.experiment_name,
+            "nummer": nummer,
+            "anzahl": anzahl,
+            "started": schritt.starting_time,
+            "planned_duration_s": dauer,
+            "planned_end": schritt.starting_time + dauer if (dauer is not None and schritt.starting_time) else None,
+            "eigene_plots": bool(getattr(experiment.factory, "teilschritt_plots", False)),
+            "unterschritt": None,
+        }
+        tiefer = self._laufender_schritt(schritt)
+        if tiefer is not None:
+            unter, unter_nummer, unter_anzahl = tiefer
+            info["unterschritt"] = {"name": unter.factory.experiment_name, "nummer": unter_nummer, "anzahl": unter_anzahl}
+        return info
+
     # 01.12.2026 (72-h-Lauf): hoechstens so viele Punkte je Observable in einer Antwort. Die Abfrage jede
     # Sekunde liegt weit darunter; betroffen ist nur das Oeffnen/Neuladen der Monitoring-Seite (ganze
     # Historie) - nach 50 h waeren das sonst Millionen Punkte, das Backend stuende sekundenlang.
@@ -230,6 +280,14 @@ class Setup(IObserver, StateMachineMixIn, BaseObservable):
         to_timestamp = float(to_timestamp) if to_timestamp is not None else None
         # Erste Abfrage einer Seite (ohne from_timestamp): Historie ab dem Start des LAUFENDEN Experiments,
         # nicht ab Backend-Start - die Messreihen der Geraete enthalten auch alle frueheren Laeufe.
+        # 17.12.2026: laeuft in einer Kette mit `teilschritt_plots: true` ein Teilschritt, zeigt die Seite nur ihn:
+        # seine Observablen, Historie ab SEINEM Start (wie wenn der Schritt einzeln gestartet waere).
+        teilschritt = self._teilschritt(self.current_experiment)
+        schritt = None
+        if teilschritt is not None and teilschritt["eigene_plots"]:
+            schritt = self._laufender_schritt(self.current_experiment)[0]
+        if from_timestamp is None and schritt is not None and schritt.starting_time:
+            from_timestamp = schritt.starting_time - 1.0
         if from_timestamp is None and self.current_experiment is not None and self.current_experiment.starting_time:
             from_timestamp = self.current_experiment.starting_time - 1.0
         if self.current_experiment is None:
@@ -244,12 +302,17 @@ class Setup(IObserver, StateMachineMixIn, BaseObservable):
             response["experiment_planned_duration_s"] = duration
             started = self.current_experiment.starting_time
             response["experiment_planned_end"] = started + duration if (duration is not None and started) else None
+            response["teilschritt"] = teilschritt
+            # Schluessel fuer die Kurven: wechselt er, baut das Frontend die Kurven neu auf
+            response["plot_key"] = (f"{self.current_experiment.id}/{teilschritt['nummer']}" if schritt is not None
+                                    else self.current_experiment.id)
         if component_observable_pairs is None:
             component_observable_pairs = defaultdict(list)
             if self.current_experiment is None:
                 component_observable_pairs = {device: [] for device in self.devices_and_channels.keys()}
             else:
-                for observable_detail in self.current_experiment.observable_details:
+                quelle = schritt if schritt is not None else self.current_experiment
+                for observable_detail in quelle.observable_details:
                     component_observable_pairs[observable_detail[0]].append(observable_detail[1])
         updates = response["updates"] = defaultdict(dict)
         for componentname, observablenames in component_observable_pairs.items():

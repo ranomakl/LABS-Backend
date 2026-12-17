@@ -41,6 +41,8 @@ class ExperimentFactory:
         self.condition_parameters = experimentconfig["conditions"] or {}
         # 01.12.2026: optionaler Block `aufzeichnung:` der Routine (verdichtete Messwerte fuer lange Laeufe)
         self.aufzeichnung = experimentconfig.get("aufzeichnung")
+        # 17.12.2026: `teilschritt_plots: true` - das Monitoring zeigt je Teilschritt der Kette nur dessen Kurven
+        self.teilschritt_plots = bool(experimentconfig.get("teilschritt_plots", False))
 
         self.devices_and_channels = {}
 
