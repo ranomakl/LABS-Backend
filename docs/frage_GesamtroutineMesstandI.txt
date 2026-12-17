@@ -2,7 +2,7 @@ Fragen zu den Gesamtroutinen (16.12.2026)
 ==========================================
 
 TEIL A: Messstand I  - Gesamtroutine, Handgriffe zwischen den Schritten (Abschnitte 1-5)
-TEIL B: Messstand II - zwei Versuche nacheinander in zwei Glaeser (Abschnitte 6-9, weiter unten)
+TEIL B: Messstand II - zwei Versuche nacheinander in zwei Glaeser (Abschnitte 6-10, weiter unten; 10 = Glaswechsel)
 
 
 TEIL A: Gesamtroutine an Messstand I
@@ -170,3 +170,45 @@ Neu:
 9.5 Zwei komplette Versuche laufen grob zehn bis zwoelf Stunden ohne Aufsicht. Ist das im Labor so erlaubt
     (Strom an der Zelle, Wasserstoff, Cyclohexan)?
     ANTWORT:
+
+
+10. Glaswechsel: Wann ist ein Glas voll, wann wieder leer? (Entscheidung 17.12.2026)
+---------------------------------------------------------------------------------
+Hintergrund: Stehen zwei Glaeser da (Abschnitt 6), kann der Bediener das volle Glas gegen ein leeres tauschen,
+waehrend LABS schon in das andere fuellt. Dafuer muss LABS wissen, welches Glas gerade leer ist.
+
+Drei Wege wurden besprochen:
+
+  1) Buchfuehrung ohne Sensor. LABS merkt sich selbst, welches Glas es gefuellt hat, und der Bediener meldet
+     im Frontend, wenn er ein Glas geleert hat. Keine zusaetzliche Hardware.
+  2) Kapazitiver Naeherungsschalter aussen am Glas (beruehrt das Produkt nicht), Schaltsignal auf einen
+     GPIO-Eingang; LABS prueft vor dem Leeren, ob das Zielglas leer meldet. Braucht einen kleinen Treiber
+     "GPIO-Eingang" und pro Glas einen Sensor (ca. 20-40 Euro).
+  3) Waage unter dem Glas mit serieller Schnittstelle: erkennt Glas weg, neues leeres Glas (Tara) und Glas
+     voll, und misst nebenbei die Produktmenge. Neuer Geraetetreiber, mittlerer Aufwand, teurer.
+
+ENTSCHEIDUNG (17.12.2026): Weg 1, Buchfuehrung ohne Sensor.
+
+Was LABS dafuer bekommt (noch NICHT gebaut, erst nach Freigabe):
+  - Das Backend fuehrt pro Glas einen Zustand "leer" / "voll". Ein Glas wird "voll", sobald das Post-Handling
+    den Reaktor in dieses Glas geleert hat (post_reaktor_leeren mit ventil auf diesem Glas). Der Zustand
+    ueberlebt einen Backend-Neustart (Datei im Logordner), damit ein Neustart kein volles Glas "vergisst".
+  - Im Frontend gibt es pro Glas einen Knopf "Glas geleert / getauscht". Erst damit wird das Glas wieder "leer".
+  - Jeder Gesamtversuch bekommt den Parameter `glas` (1 oder 2). Alternative: `glas` = auto, dann nimmt LABS
+    das naechste leere Glas. Vorschlag: auto als Vorgabe, feste Nummer bleibt moeglich.
+  - Vor dem Leeren prueft die Routine den Zustand: ist das Zielglas "voll", stellt sie das Ventil NICHT um und
+    der Versuch endet an dieser Stelle mit Failed (Produkt bleibt im Reaktor, nichts laeuft ueber). Ist kein
+    Glas leer, startet der naechste Versuch aus der Warteschlange gar nicht erst.
+  - Der Glaszustand steht in der Statusanzeige (Geraetestatus-Fenster und Frontend) und im Ergebnis-Download.
+
+Grenze von Weg 1: LABS sieht das Glas nicht. Tauscht jemand ein volles Glas, ohne den Knopf zu druecken, haelt
+LABS das Glas weiter fuer voll und wartet (sicher, aber unnoetig). Drueckt jemand den Knopf, ohne zu tauschen,
+laeuft das Glas beim naechsten Leeren ueber. Reicht die Disziplin im Labor dafuer nicht, ist Weg 2 der
+Nachruestweg: die Sensoren ersetzen dann den Knopf, am Ablauf aendert sich sonst nichts.
+
+Offen dazu (bitte eintragen):
+10.1 Fassungsvermoegen eines Glases und erwartete Produktmenge je Versuch (Reaktorvolumen + Cyclohexan +
+     Waschwasser 1; Waschwasser 2 geht in den Waste): passt EIN Versuch sicher in ein Glas?
+     ANTWORT:
+10.2 Soll `glas` fest gewaehlt werden oder automatisch das naechste leere Glas?
+     ANTWORT:
