@@ -55,10 +55,13 @@ class GesamtversuchConfigTests(unittest.TestCase):
                         benutzt.add(platzhalter)
             self.assertEqual(benutzt, parameter, "jeder Parameter der Kette muss in einem Schritt ankommen")
 
-    def test_eine_flussrate_fuer_spuelung_elektrolyse_und_posthandling(self):
+    def test_eine_flussrate_fuer_spuelung_und_elektrolyse(self):
         schritte = dict((name, kwargs) for name, kwargs in _config(CONFIGS[0])["experiments"]["gesamtversuch_1k"]["commands"])
-        for name in ("gv_gas_spuelung", "gv_elektrolyse_gc", "posthandling"):
+        for name in ("gv_gas_spuelung", "gv_elektrolyse_gc"):
             self.assertEqual(schritte[name]["rate"], "{rate}", name)
+        # 17.12.2026: das Post-Handling rechnet alles aus dem Zielvolumen des Ansatzes
+        self.assertEqual(schritte["posthandling"], {"zielvolumen": "{zielvolumen}"})
+        self.assertEqual(len(_config(CONFIGS[0])["experiments"]["gesamtversuch_1k"]["parameters"]), 19)
 
     def test_bausteine_sind_kettentauglich(self):
         config = _config(CONFIGS[0])

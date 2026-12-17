@@ -67,28 +67,28 @@ class PosthandlingConfigTests(unittest.TestCase):
             self.assertEqual(real["experiments"][name], dummy["experiments"][name], name)
 
     def test_ablauf_der_vorgabe(self):
+        # Fassung des Labors vom 17.12.2026: alles aus dem Zielvolumen, zweite Cyclohexan-Spuelung, Pumpe auf max
         routine = _config("config.messstand2.yml")["experiments"]["posthandling"]
-        self.assertEqual(list(routine["parameters"]), [
-            "rate", "vol_cyclohexan", "vol_wasser_1", "vol_wasser_2",
-            "leeren_start", "leeren_cyclohexan", "leeren_wasser_1", "leeren_wasser_2", "n2_minuten"])
-        rueck = ["post_umpumpen", {"rate": "-{rate}", "minutes": 1}]     # Drehrichtung umgekehrt, 1 min
-        vor = ["post_umpumpen", {"rate": "{rate}", "minutes": 2}]        # umwaelzen, 2 min
+        self.assertEqual(list(routine["parameters"]), ["zielvolumen"])
+        rueck = ["post_umpumpen", {"rate": "-max", "minutes": 1}]       # Drehrichtung umgekehrt, 1 min
+        vor = ["post_umpumpen", {"rate": "max", "minutes": 2}]          # umwaelzen, 2 min
+        cyclohexan = ["zugabe", {"port": 16, "volume": "= {zielvolumen} * 0.1"}]
         self.assertEqual(routine["commands"], [
-            rueck,                                                               # 1
-            ["post_ventil", {"position": "B"}],                                  # 2 Phasentrenner
-            ["post_reaktor_leeren", {"minutes": "{leeren_start}"}],
-            ["zugabe", {"port": 16, "volume": "{vol_cyclohexan}"}],              # 3 Cyclohexan an Port 16
-            vor, rueck,                                                          # 4
-            ["post_reaktor_leeren", {"minutes": "{leeren_cyclohexan}"}],         # 5
-            ["spuelen", {"volume": "{vol_wasser_1}"}], vor, rueck,               # 6
-            ["post_reaktor_leeren", {"minutes": "{leeren_wasser_1}"}],           # 7
-            ["spuelen", {"volume": "{vol_wasser_2}"}], vor, rueck,               # 8
-            ["post_ventil", {"position": "A"}],                                  # 9 Waste
-            ["post_reaktor_leeren", {"minutes": "{leeren_wasser_2}"}],
-            ["post_n2_spuelung", {"gasrate": 20, "minutes": "{n2_minuten}"}],    # 12 (mfc2 = Bronkhorst "3", 20 mL/min)
+            rueck,                                                                           # 1
+            ["post_ventil", {"position": "B"}],                                              # Phasentrenner
+            ["post_reaktor_leeren", {"minutes": "= {zielvolumen} / 5 * 1.5"}],               # 2
+            cyclohexan, vor, rueck,                                                          # 3, 4
+            ["post_reaktor_leeren", {"minutes": "= {zielvolumen} * 0.1 / 5 * 1.5"}],         # 5
+            ["spuelen", {"volume": "= {zielvolumen} * 0.2"}], vor, rueck,                    # 6
+            ["post_reaktor_leeren", {"minutes": "= {zielvolumen} * 0.2 / 5 * 1.5"}],         # 7
+            cyclohexan, vor, rueck,                                                          # 8, 9
+            ["post_reaktor_leeren", {"minutes": "= {zielvolumen} * 0.1 / 5 * 1.5"}],         # 10
+            ["spuelen", {"volume": "= {zielvolumen} * 1.2"}], vor, rueck,                    # 11
+            ["post_reaktor_leeren", {"minutes": "= {zielvolumen} * 1.2 / 5 * 1.1"}],         # 12
+            ["post_n2_spuelung", {"gasrate": 20, "minutes": 15}],                            # 13
         ])
 
-    def test_nur_das_zweite_waschwasser_geht_in_den_waste(self):
+    def test_alles_geht_in_den_phasentrenner(self):
         commands = _config("config.messstand2.yml")["experiments"]["posthandling"]["commands"]
         ventil, ziele = "A", []                       # A = Waste = Ruhezustand
         for name, kwargs in commands:
@@ -96,7 +96,16 @@ class PosthandlingConfigTests(unittest.TestCase):
                 ventil = kwargs["position"]
             elif name == "post_reaktor_leeren":
                 ziele.append(ventil)
-        self.assertEqual(ziele, ["B", "B", "B", "A"])
+        self.assertEqual(ziele, ["B"] * 5)
+
+    def test_werte_fuer_100_ml(self):
+        # die Factory setzt den Parameter ein und rechnet aus, was mit "=" beginnt
+        from backend.experiments.experimentfactory import rechnen
+        commands = _config("config.messstand2.yml")["experiments"]["posthandling"]["commands"]
+        werte = [rechnen(str(v)[1:].format(zielvolumen="100")) for _n, kw in commands for v in kw.values()
+                 if str(v).startswith("=")]
+        #                leeren  Cyclo leeren Wasser leeren Cyclo leeren Wasser leeren
+        self.assertEqual(werte, [30.0, 10.0, 3.0, 20.0, 6.0, 10.0, 3.0, 120.0, 26.4])
 
     def test_bausteine_schalten_selbst_ab(self):
         experiments = _config("config.messstand2.yml")["experiments"]

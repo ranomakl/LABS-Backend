@@ -357,8 +357,16 @@ class Device(BaseDevice, SinglechannelBaseDevice):
         tubing_table konfiguriert sind) geschieht zentral in update_observables()."""
         return self.query("READ")
 
+    def _rate(self, rate) -> float:
+        """Rate in mL/min. "max" / "-max" (17.12.2026, Post-Handling "at max. flow") = Hoechstdrehzahl MAX_RPM,
+        vorwaerts bzw. rueckwaerts, umgerechnet ueber den konfigurierten Schlauch."""
+        text = str(rate).strip().lower()
+        if text in ("max", "+max", "-max"):
+            return (-1.0 if text.startswith("-") else 1.0) * MAX_RPM * self._ml_min_per_rpm()
+        return float(rate)
+
     def continuous_flow(self, rate, **kwargs):
-        rate = float(rate)
+        rate = self._rate(rate)
         clockwise = rate >= 0
         self.set_speed(abs(rate) / self._ml_min_per_rpm(), clockwise=clockwise, **kwargs)
         self.start_pumping(**kwargs)
@@ -389,7 +397,7 @@ class Device(BaseDevice, SinglechannelBaseDevice):
         umdrehen), sind zwei Frames gleichzeitig unterwegs, die Antworten werden vertauscht zugeordnet und die
         Verbindung bricht ab (Dummy-Lauf posttest-2, AlreadyCalledError). Hier ist die Routine erst fertig, wenn
         die Pumpe den Stopp bestaetigt hat. run_for_minutes bleibt fuer die bestehenden Routinen unveraendert."""
-        rate, minutes = float(rate), float(minutes)
+        rate, minutes = self._rate(rate), float(minutes)
         if rate == 0 or minutes <= 0:
             return
         self.continuous_flow(rate, **kwargs)

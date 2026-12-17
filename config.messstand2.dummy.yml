@@ -665,8 +665,9 @@ experiments:
 
   # ===========================================================================================
   # Post-Handling: Ablauf NACH der Elektrolyse (Vorgabe und Antworten 07.12.2026, docs/fragen_posthandling_07-12-2026.txt)
-  # Ziel: alles aus dem Reaktor (= Reservoir) in den Phasentrenner spuelen, erst mit Cyclohexan, dann mit Wasser;
-  # das letzte, grosse Waschwasser geht in den Waste, zum Schluss Stickstoff. Aceton ist gestrichen.
+  # Ziel: alles aus dem Reaktor (= Reservoir) in den Phasentrenner spuelen, abwechselnd mit Cyclohexan und Wasser,
+  # zum Schluss Stickstoff. Seit 17.12.2026 (neue Fassung des Labors) geht ALLES in den Phasentrenner, nichts mehr
+  # in den Waste; Mengen und Zeiten ergeben sich aus dem Zielvolumen (siehe posthandling unten).
   # Geraete: anolyte_pump (WT600, waelzt um; NEGATIVE Rate = Drehrichtung umgekehrt = System leer pumpen),
   # lowflow_pumpe (Watson Marlow am Relais GPIO 17, nur an/aus, pumpt den Reaktor leer), ventil_waste (GPIO 22:
   # A = Relais aus = Waste, B = Relais an = Phasentrenner), pump1 + valve1 (Dosierung), gashandler + mfc2 (Stickstoff).
@@ -740,49 +741,47 @@ experiments:
       - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
 
   # Der ganze Ablauf in EINER Routine. Erst starten, wenn elektrolyse(_gc) Finished ist.
-  #   rate              Anolyt-Pumpe in mL/min, fuer Umwaelzen (vorwaerts) und Leerpumpen (rueckwaerts). Max. ca. 530.
-  #   vol_cyclohexan    mL Cyclohexan aus Port 16 (Vorgabe 10; 07.12.2026: Port 16, nicht 8); pump1 spuelt wie immer mit Wasser nach
-  #   vol_wasser_1/_2   mL Wasser (Vorgabe 20 und 120); pump1 laeuft mit hoechstens 4,64 mL/min, 120 mL dauern ca. 26 min
-  #   leeren_...        Minuten Low-Flow-Pumpe je Entleerung: nach der Elektrolyse (start), nach Cyclohexan, nach dem
-  #                     ersten und nach dem zweiten Wasser. Bei 5 mL/min: 100 mL = 20 min.
-  #   n2_minuten        Stickstoff am Ende (Vorgabe 15), fest mit 20 mL/min = Vollausschlag mfc2 (seit 07.12. Bronkhorst "3")
-  # Fest: Umwaelzen 2 min, Leerpumpen rueckwaerts 1 min, Cyclohexan an Port 16.
-  # Schritte der Vorgabe:  1 System leer pumpen (rueckwaerts) | 2 Ventil auf Phasentrenner, Reaktor leeren |
-  #   3 Cyclohexan | 4 umwaelzen, leer pumpen | 5 Reaktor leeren | 6 Wasser 1, umwaelzen, leer pumpen |
-  #   7 Reaktor leeren | 8 Wasser 2, umwaelzen, leer pumpen | 9 Ventil auf Waste, Reaktor leeren | 12 Stickstoff.
-  #   (10 und 11 waren Aceton, gestrichen.) Nur das zweite Waschwasser geht in den Waste.
+  # Fassung des Labors vom 17.12.2026: ALLES ergibt sich aus dem Gesamtvolumen V (= Zielvolumen des Ansatzes), es gibt
+  # nur noch den einen Parameter `zielvolumen`. Vorher (07.12.2026) waren es neun Felder (rate, drei Mengen, vier
+  # Entleerzeiten, N2-Minuten). Werte, die mit "=" beginnen, rechnet LABS aus (experimentfactory.rechnen).
+  #   Mengen:         Cyclohexan 10 % von V (Port 16, zweimal), Wasser 20 % von V, Wasser 120 % von V
+  #   Entleerzeiten:  Low-Flow-Pumpe Menge / 5 mL/min x 1,5 (Sicherheit); nach dem grossen Wasser x 1,1.
+  #                   Die 5 mL/min sind geschaetzt (noch auslitern) - aendert sich die Rate, hier die 5 ersetzen.
+  #   Anolyt-Pumpe:   "max" = Hoechstdrehzahl 600 rpm (ca. 530 mL/min), umwaelzen 2 min, rueckwaerts leer pumpen 1 min
+  #   Stickstoff:     15 min mit 20 mL/min = Vollausschlag mfc2
+  #   pump1 spuelt jede Zugabe wie immer mit Wasser nach und laeuft mit hoechstens 4,64 mL/min (120 mL = ca. 26 min).
+  # Ziel aller Entleerungen ist der Phasentrenner. Das Ventil Waste/Phasentrenner soll ausgebaut werden (Angabe
+  # 17.12.2026); solange es noch haengt, stellt Schritt 2 es auf Phasentrenner (B) und es bleibt dort bis zum Ende.
+  # Schritte der Vorgabe:  1 System leer pumpen | 2 Reaktor leeren | 3 Cyclohexan | 4 umwaelzen, leer pumpen |
+  #   5 Reaktor leeren | 6 Wasser 20 %, umwaelzen, leer pumpen | 7 Reaktor leeren | 8 Cyclohexan | 9 umwaelzen, leer
+  #   pumpen | 10 Reaktor leeren | 11 Wasser 120 %, umwaelzen, leer pumpen | 12 Reaktor leeren | 13 Stickstoff.
   posthandling:
     conditions:
     stopconditions:
     parameters:
-      rate: [float, mL/min]
-      vol_cyclohexan: [float, mL]
-      vol_wasser_1: [float, mL]
-      vol_wasser_2: [float, mL]
-      leeren_start: [float, min]
-      leeren_cyclohexan: [float, min]
-      leeren_wasser_1: [float, min]
-      leeren_wasser_2: [float, min]
-      n2_minuten: [float, min]
+      zielvolumen: [float, mL]
     observables:
     commands:
-      - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
+      - [post_umpumpen, { rate: "-max", minutes: 1 }]
       - [post_ventil, { position: B }]
-      - [post_reaktor_leeren, { minutes: "{leeren_start}" }]
-      - [zugabe, { port: 16, volume: "{vol_cyclohexan}" }]
-      - [post_umpumpen, { rate: "{rate}", minutes: 2 }]
-      - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
-      - [post_reaktor_leeren, { minutes: "{leeren_cyclohexan}" }]
-      - [spuelen, { volume: "{vol_wasser_1}" }]
-      - [post_umpumpen, { rate: "{rate}", minutes: 2 }]
-      - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
-      - [post_reaktor_leeren, { minutes: "{leeren_wasser_1}" }]
-      - [spuelen, { volume: "{vol_wasser_2}" }]
-      - [post_umpumpen, { rate: "{rate}", minutes: 2 }]
-      - [post_umpumpen, { rate: "-{rate}", minutes: 1 }]
-      - [post_ventil, { position: A }]
-      - [post_reaktor_leeren, { minutes: "{leeren_wasser_2}" }]
-      - [post_n2_spuelung, { gasrate: 20, minutes: "{n2_minuten}" }]
+      - [post_reaktor_leeren, { minutes: "= {zielvolumen} / 5 * 1.5" }]
+      - [zugabe, { port: 16, volume: "= {zielvolumen} * 0.1" }]
+      - [post_umpumpen, { rate: "max", minutes: 2 }]
+      - [post_umpumpen, { rate: "-max", minutes: 1 }]
+      - [post_reaktor_leeren, { minutes: "= {zielvolumen} * 0.1 / 5 * 1.5" }]
+      - [spuelen, { volume: "= {zielvolumen} * 0.2" }]
+      - [post_umpumpen, { rate: "max", minutes: 2 }]
+      - [post_umpumpen, { rate: "-max", minutes: 1 }]
+      - [post_reaktor_leeren, { minutes: "= {zielvolumen} * 0.2 / 5 * 1.5" }]
+      - [zugabe, { port: 16, volume: "= {zielvolumen} * 0.1" }]
+      - [post_umpumpen, { rate: "max", minutes: 2 }]
+      - [post_umpumpen, { rate: "-max", minutes: 1 }]
+      - [post_reaktor_leeren, { minutes: "= {zielvolumen} * 0.1 / 5 * 1.5" }]
+      - [spuelen, { volume: "= {zielvolumen} * 1.2" }]
+      - [post_umpumpen, { rate: "max", minutes: 2 }]
+      - [post_umpumpen, { rate: "-max", minutes: 1 }]
+      - [post_reaktor_leeren, { minutes: "= {zielvolumen} * 1.2 / 5 * 1.1" }]
+      - [post_n2_spuelung, { gasrate: 20, minutes: 15 }]
 
   # ===========================================================================================
   # GESAMTVERSUCH Einkammer (Vorgabe 15.12.2026): der ganze Versuch in EINER Routine
@@ -864,11 +863,11 @@ experiments:
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}" }]
       - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
-  # Parameter in der Reihenfolge des Ablaufs. `rate` ist die Flussrate der WT600 fuer Spuelung, Elektrolyse UND
-  # Post-Handling ("Flussrate wie waehrend Experiment"). Ansatz wie ansatz_neu (Carbonsaeure -> Leitsalz -> Wasser
+  # Parameter in der Reihenfolge des Ablaufs. `rate` ist die Flussrate der WT600 fuer Spuelung und Elektrolyse
+  # (seit 17.12.2026 laeuft sie im Post-Handling mit Hoechstdrehzahl). Ansatz wie ansatz_neu (Carbonsaeure -> Leitsalz -> Wasser
   # -> NaOH -> pH-Regelung -> Auffuellen, Mindestfuellstand 60 %), Spuelung wie gas_spuelung, Elektrolyse wie
   # elektrolyse_gc (gc_messungen: 0 = durchgehend, N = N Messungen gleichmaessig verteilt, "0;10;20" = Plan), Post-Handling wie
-  # posthandling (Cyclohexan an Port 16, letztes Waschwasser in den Waste, N2 mit 20 mL/min).
+  # posthandling (seit 17.12.2026 alles aus `zielvolumen` berechnet, keine eigenen Felder mehr).
   gesamtversuch_1k:
     conditions:
     stopconditions:
@@ -892,26 +891,18 @@ experiments:
       max_voltage: [float, V]
       minutes: [float, min]
       gc_messungen: [str, "Anzahl, 0 = durchgehend"]
-      vol_cyclohexan: [float, mL]
-      vol_wasser_1: [float, mL]
-      vol_wasser_2: [float, mL]
-      leeren_start: [float, min]
-      leeren_cyclohexan: [float, min]
-      leeren_wasser_1: [float, min]
-      leeren_wasser_2: [float, min]
-      n2_minuten: [float, min]
     observables:
     commands:
       - [ansatz_neu, { vol_carbonsaeure: "{vol_carbonsaeure}", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", toleranz: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wartezeit_ph_messung: "{wartezeit_ph_messung}", zielvolumen: "{zielvolumen}", pause_zugabe: "{pause_zugabe}" }]
       - [gv_gas_spuelung, { gasrate: "{spuel_gasrate}", minutes: "{spuel_minuten}", rate: "{rate}" }]
       - [gas_messweg, {}]
       - [gv_elektrolyse_gc, { versuch: "{versuch}", gc_messungen: "{gc_messungen}", current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}", rate: "{rate}" }]
-      - [posthandling, { rate: "{rate}", vol_cyclohexan: "{vol_cyclohexan}", vol_wasser_1: "{vol_wasser_1}", vol_wasser_2: "{vol_wasser_2}", leeren_start: "{leeren_start}", leeren_cyclohexan: "{leeren_cyclohexan}", leeren_wasser_1: "{leeren_wasser_1}", leeren_wasser_2: "{leeren_wasser_2}", n2_minuten: "{n2_minuten}" }]
+      - [posthandling, { zielvolumen: "{zielvolumen}" }]
 
   # GESAMTVERSUCH Einkammer OHNE microGC (Vorgabe 17.12.2026): wie gesamtversuch_1k, aber die Elektrolyse laeuft
   # ohne GC-Messplan (Baustein gv_elektrolyse = gv_elektrolyse_gc ohne microGC). Der microGC wird von dieser Routine
   # gar nicht benutzt - sie laeuft also auch, wenn er aus ist oder fehlt. Die Parameter `versuch` und `gc_messungen`
-  # entfallen (25 statt 27), alles andere ist gleich.
+  # entfallen (17 statt 19), alles andere ist gleich.
   gv_elektrolyse:
     conditions:
     stopconditions:
@@ -962,18 +953,10 @@ experiments:
       current: [float, A]
       max_voltage: [float, V]
       minutes: [float, min]
-      vol_cyclohexan: [float, mL]
-      vol_wasser_1: [float, mL]
-      vol_wasser_2: [float, mL]
-      leeren_start: [float, min]
-      leeren_cyclohexan: [float, min]
-      leeren_wasser_1: [float, min]
-      leeren_wasser_2: [float, min]
-      n2_minuten: [float, min]
     observables:
     commands:
       - [ansatz_neu, { vol_carbonsaeure: "{vol_carbonsaeure}", vol_leitsalz: "{vol_leitsalz}", vol_wasser: "{vol_wasser}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", toleranz: "{toleranz}", vol_gross: "{vol_gross}", vol_klein: "{vol_klein}", wartezeit_ph_messung: "{wartezeit_ph_messung}", zielvolumen: "{zielvolumen}", pause_zugabe: "{pause_zugabe}" }]
       - [gv_gas_spuelung, { gasrate: "{spuel_gasrate}", minutes: "{spuel_minuten}", rate: "{rate}" }]
       - [gas_messweg, {}]
       - [gv_elektrolyse, { current: "{current}", max_voltage: "{max_voltage}", minutes: "{minutes}", rate: "{rate}" }]
-      - [posthandling, { rate: "{rate}", vol_cyclohexan: "{vol_cyclohexan}", vol_wasser_1: "{vol_wasser_1}", vol_wasser_2: "{vol_wasser_2}", leeren_start: "{leeren_start}", leeren_cyclohexan: "{leeren_cyclohexan}", leeren_wasser_1: "{leeren_wasser_1}", leeren_wasser_2: "{leeren_wasser_2}", n2_minuten: "{n2_minuten}" }]
+      - [posthandling, { zielvolumen: "{zielvolumen}" }]

@@ -20,7 +20,7 @@ Fuenf Schritte nacheinander, jeder beginnt erst, wenn der vorige fertig ist:
 Die Einzelroutinen (ansatz_neu, gas_spuelung, gas_messweg, elektrolyse_gc, posthandling) bleiben unveraendert -
 zum Testen einzelner Schritte und zum Weitermachen nach einem Abbruch.
 
-## 2. Parameter (27, in der Reihenfolge des Ablaufs)
+## 2. Parameter (Stand 16.12.: 27; seit 17.12.2026 nur noch 19, das Post-Handling rechnet alles aus `zielvolumen` - docs/posthandling_17-12-2026.md)
 
 | Schritt | Parameter |
 |---|---|

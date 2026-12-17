@@ -1,3 +1,5 @@
+import ast
+import operator
 from collections import defaultdict
 from twisted.internet import defer
 
@@ -6,6 +8,26 @@ from .experiment import Experiment, Subexperiment, Failed
 from backend.conditions.conditionfactory import ConditionFactory
 
 from .helpers_exceptions import ParameterError
+
+
+_RECHENZEICHEN = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+
+
+def rechnen(ausdruck: str) -> float:
+    """Rechenausdruck aus der Config ausrechnen (17.12.2026, Post-Handling: Mengen und Zeiten aus dem Zielvolumen).
+    Erlaubt sind nur Zahlen, + - * / und Klammern - kein eval. Ergebnis auf 4 Nachkommastellen gerundet."""
+    def wert(knoten):
+        if isinstance(knoten, ast.Constant) and isinstance(knoten.value, (int, float)) and not isinstance(knoten.value, bool):
+            return float(knoten.value)
+        if isinstance(knoten, ast.BinOp) and type(knoten.op) in _RECHENZEICHEN:
+            return _RECHENZEICHEN[type(knoten.op)](wert(knoten.left), wert(knoten.right))
+        if isinstance(knoten, ast.UnaryOp) and isinstance(knoten.op, (ast.USub, ast.UAdd)):
+            return -wert(knoten.operand) if isinstance(knoten.op, ast.USub) else wert(knoten.operand)
+        raise ParameterError(f"Rechenausdruck {ausdruck!r}: nur Zahlen, + - * / und Klammern sind erlaubt.")
+    try:
+        return round(wert(ast.parse(ausdruck.strip(), mode="eval").body), 4)
+    except (SyntaxError, ZeroDivisionError) as exc:
+        raise ParameterError(f"Rechenausdruck {ausdruck!r} laesst sich nicht ausrechnen: {exc}")
 
 
 class ExperimentFactory:
@@ -71,6 +93,9 @@ class ExperimentFactory:
                 parameters = self.condition_parameters[value]
             except KeyError:
                 new_value = value.format(**values)
+                # 17.12.2026: "= {zielvolumen} * 0.1" -> erst die Parameter einsetzen, dann ausrechnen
+                if new_value.startswith("="):
+                    new_value = rechnen(new_value[1:].replace(",", "."))
             else:
                 new_value = conditionfactory.get_condition(value, *parameters, **values)
         return new_value
