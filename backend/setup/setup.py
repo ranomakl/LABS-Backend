@@ -177,7 +177,40 @@ class Setup(IObserver, StateMachineMixIn, BaseObservable):
             "next_experiment_name": order[index + 1] if index + 1 < len(order) else "",
             # 17.12.2026: laufender Teilschritt einer Kette (z.B. gesamtversuch_1k), s. _teilschritt
             "teilschritt": self._teilschritt(current),
+            # 21.12.2026: Stand der beiden Auffangglaeser (None, wenn der Messstand keine hat)
+            "auffangglaeser": self.remote_auffangglaeser(),
         }
+
+    def _glas_ventil(self):
+        for device in self._devices.values():
+            if getattr(device, "glaeser", None) is not None:
+                return device
+        return None
+
+    def remote_auffangglaeser(self):
+        ventil = self._glas_ventil()
+        return ventil.glaeser_zustand() if ventil is not None else None
+
+    def remote_glas_getauscht(self, glas: str):
+        """Frontend-Knopf "Glas A/B getauscht" (21.12.2026)."""
+        ventil = self._glas_ventil()
+        if ventil is None:
+            raise SetupStateError("Dieser Messstand hat keine Auffangglaeser (auffangglaeser: true fehlt in der Config).")
+        return ventil.glas_getauscht(str(glas))
+
+    def remote_set_step_mode(self, step_mode):
+        """Frontend-Schalter "Dauerbetrieb" (21.12.2026): step_mode false = die Warteschlange laeuft von selbst
+        durch, true = nach jedem Versuch anhalten (wie in der Config). Gilt bis zum Neustart des Backends."""
+        if isinstance(step_mode, str):
+            step_mode = step_mode.strip().lower() in ("1", "true", "ja", "an", "on")
+        self.step_mode = bool(step_mode)
+        # Aus dem Dauerbetrieb zurueck: eine leergelaufene Schlange steht auf Ready - dort wuerde "Start
+        # Experiments" nichts tun und ein gesendeter Versuch nie starten.
+        if self.step_mode and self.state == Ready:
+            self.state = Paused
+        self.log.info("Schrittmodus {an} (Dauerbetrieb {aus}).", an="an" if self.step_mode else "aus",
+                      aus="aus" if self.step_mode else "an")
+        return {"step_mode": self.step_mode}
 
     def remote_get_experiment_types(self):
         experiment_types = {}

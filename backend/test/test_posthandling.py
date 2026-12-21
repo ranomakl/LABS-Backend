@@ -17,7 +17,7 @@ from twisted.trial import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIGS = ("config.messstand2.yml", "config.messstand2.dummy.yml")
-BAUSTEINE = ("post_umpumpen", "post_ventil", "post_reaktor_leeren", "post_n2_spuelung")
+BAUSTEINE = ("post_umpumpen", "post_ventil", "post_glas", "post_reaktor_leeren", "post_n2_spuelung")
 ROUTINEN = BAUSTEINE + ("posthandling",)
 
 
@@ -74,8 +74,8 @@ class PosthandlingConfigTests(unittest.TestCase):
         vor = ["post_umpumpen", {"rate": "max", "minutes": 2}]          # umwaelzen, 2 min
         cyclohexan = ["zugabe", {"port": 16, "volume": "= {zielvolumen} * 0.1"}]
         self.assertEqual(routine["commands"], [
+            ["post_glas", {}],                                                               # 21.12.2026 Auffangglas
             rueck,                                                                           # 1
-            ["post_ventil", {"position": "B"}],                                              # Phasentrenner
             ["post_reaktor_leeren", {"minutes": "= {zielvolumen} / 5 * 1.5"}],               # 2
             cyclohexan, vor, rueck,                                                          # 3, 4
             ["post_reaktor_leeren", {"minutes": "= {zielvolumen} * 0.1 / 5 * 1.5"}],         # 5
@@ -88,15 +88,13 @@ class PosthandlingConfigTests(unittest.TestCase):
             ["post_n2_spuelung", {"gasrate": 20, "minutes": 15}],                            # 13
         ])
 
-    def test_alles_geht_in_den_phasentrenner(self):
-        commands = _config("config.messstand2.yml")["experiments"]["posthandling"]["commands"]
-        ventil, ziele = "A", []                       # A = Waste = Ruhezustand
-        for name, kwargs in commands:
-            if name == "post_ventil":
-                ventil = kwargs["position"]
-            elif name == "post_reaktor_leeren":
-                ziele.append(ventil)
-        self.assertEqual(ziele, ["B"] * 5)
+    def test_alles_geht_in_ein_glas(self):
+        # 21.12.2026: das Glas wird EINMAL am Anfang gewaehlt (post_glas), danach schaltet das Ventil nicht mehr
+        namen = [name for name, _kwargs in _config("config.messstand2.yml")["experiments"]["posthandling"]["commands"]]
+        self.assertEqual(namen[0], "post_glas")
+        self.assertEqual(namen.count("post_glas"), 1)
+        self.assertNotIn("post_ventil", namen)
+        self.assertEqual(namen.count("post_reaktor_leeren"), 5)
 
     def test_werte_fuer_100_ml(self):
         # die Factory setzt den Parameter ein und rechnet aus, was mit "=" beginnt

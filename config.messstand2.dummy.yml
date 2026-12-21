@@ -164,6 +164,13 @@ devices:
     inverted: true
     safe_state: "A"            # A = Waste (ANNAHME), B = Phasentrenner
     simulate: true
+    # 21.12.2026: An diesem Ventil haengen jetzt ZWEI AUFFANGGLAESER fuer den Dauerbetrieb (vorher Waste /
+    # Phasentrenner): A = Relais aus = Glas A, B = Relais an = Glas B. Das Post-Handling entleert einen Versuch
+    # komplett in ein Glas, der naechste Versuch nimmt das andere (fest abwechselnd A, B, A, B). Ein benutztes Glas
+    # gilt als voll, bis im Monitoring "Glas getauscht" gedrueckt wurde; ist das Glas, das dran ist, noch voll,
+    # wartet das Post-Handling vor dem ersten Schritt. Stand: logs/auffangglaeser_22.json (uebersteht den Neustart).
+    # Code: backend/drivers/auffangglaeser.py, Routine post_glas.
+    auffangglaeser: true
   microgc:
     driver: inficon_microgc_fusion
     address: 127.0.0.1:12354   # HTTP-Dummy (LABS-DeviceDummys/inficon_microgc_fusion.py)
@@ -715,7 +722,7 @@ experiments:
   # in den Waste; Mengen und Zeiten ergeben sich aus dem Zielvolumen (siehe posthandling unten).
   # Geraete: anolyte_pump (WT600, waelzt um; NEGATIVE Rate = Drehrichtung umgekehrt = System leer pumpen),
   # lowflow_pumpe (Watson Marlow am Relais GPIO 17, nur an/aus, pumpt den Reaktor leer), ventil_waste (GPIO 22:
-  # A = Relais aus = Waste, B = Relais an = Phasentrenner), pump1 + valve1 (Dosierung), gashandler + mfc2 (Stickstoff).
+  # A = Relais aus = Glas A, B = Relais an = Glas B, s. post_glas), pump1 + valve1 (Dosierung), gashandler + mfc2 (Stickstoff).
   # Die vier post_-Routinen sind die Bausteine; sie laufen auch einzeln (zum Testen am Geraet). posthandling ruft sie
   # als Unterroutinen nacheinander auf - sie muessen in dieser Datei VOR posthandling stehen.
   # ACHTUNG Unterroutinen: nur das Ende der GANZEN Routine stellt die Geraete in den sicheren Zustand. Darum schaltet
@@ -739,7 +746,7 @@ experiments:
     commands:
       - [anolyte_pump, run_and_stop, [], { rate: "{rate}", minutes: "{minutes}" }]
 
-  # Ventil Waste/Phasentrenner stellen: A = Waste (Relais aus), B = Phasentrenner (Relais an). Einzeln gestartet
+  # Ventil der Auffangglaeser von Hand stellen: A = Glas A (Relais aus), B = Glas B (Relais an). Einzeln gestartet
   # faellt das Relais am Routinenende sofort wieder ab (sicherer Zustand A) - zum Nachsehen am Ventil taugt das nicht.
   post_ventil:
     conditions:
@@ -750,6 +757,19 @@ experiments:
       - [ventil_waste, position, str, ""]
     commands:
       - [ventil_waste, set_position, [], { position: "{position}" }]
+
+  # Auffangglas waehlen (21.12.2026): stellt ventil_waste auf das Glas, das dran ist (abwechselnd A, B), und vermerkt
+  # es als voll. Ist dieses Glas noch nicht als getauscht bestaetigt, WARTET die Routine hier, bis im Monitoring
+  # "Glas A/B getauscht" gedrueckt wird. Das Ventil bleibt bis zum Ende der ganzen Routine auf diesem Glas.
+  post_glas:
+    conditions:
+    stopconditions:
+    parameters:
+    observables:
+      - [ventil_waste, position, str, ""]
+      - [ventil_waste, glas, str, ""]
+    commands:
+      - [ventil_waste, naechstes_glas, [], {}]
 
   # Low-Flow-Pumpe `minutes` Minuten an (pumpt den Reaktor leer), dann aus. Wohin es laeuft, bestimmt ventil_waste.
   # Die Pumpe hat keine Rate in LABS: Flussrate geschaetzt 5 mL/min (noch auslitern) -> minutes = Volumen / 5.
@@ -795,8 +815,8 @@ experiments:
   #   Anolyt-Pumpe:   "max" = Hoechstdrehzahl 600 rpm (ca. 530 mL/min), umwaelzen 2 min, rueckwaerts leer pumpen 1 min
   #   Stickstoff:     15 min mit 20 mL/min = Vollausschlag mfc2
   #   pump1 spuelt jede Zugabe wie immer mit Wasser nach und laeuft mit hoechstens 4,64 mL/min (120 mL = ca. 26 min).
-  # Ziel aller Entleerungen ist der Phasentrenner. Das Ventil Waste/Phasentrenner soll ausgebaut werden (Angabe
-  # 17.12.2026); solange es noch haengt, stellt Schritt 2 es auf Phasentrenner (B) und es bleibt dort bis zum Ende.
+  # Ziel aller Entleerungen ist EIN Auffangglas (21.12.2026): der erste Schritt post_glas stellt das Ventil auf das
+  # Glas, das dran ist (abwechselnd A, B), und wartet, falls es noch voll ist. Es bleibt dort bis zum Ende.
   # Schritte der Vorgabe:  1 System leer pumpen | 2 Reaktor leeren | 3 Cyclohexan | 4 umwaelzen, leer pumpen |
   #   5 Reaktor leeren | 6 Wasser 20 %, umwaelzen, leer pumpen | 7 Reaktor leeren | 8 Cyclohexan | 9 umwaelzen, leer
   #   pumpen | 10 Reaktor leeren | 11 Wasser 120 %, umwaelzen, leer pumpen | 12 Reaktor leeren | 13 Stickstoff.
@@ -807,8 +827,8 @@ experiments:
       zielvolumen: [float, mL]
     observables:
     commands:
+      - [post_glas, {}]
       - [post_umpumpen, { rate: "-max", minutes: 1 }]
-      - [post_ventil, { position: B }]
       - [post_reaktor_leeren, { minutes: "= {zielvolumen} / 5 * 1.5" }]
       - [zugabe, { port: 16, volume: "= {zielvolumen} * 0.1" }]
       - [post_umpumpen, { rate: "max", minutes: 2 }]

@@ -84,9 +84,9 @@ class Paused(Busy):
     def get_current_experiment(self):
         # Schrittmodus: im Paused-Zustand laeuft nichts (das Experiment am aktuellen Index ist das
         # gerade beendete) - sonst meldet station_overview/get_updates es weiter als laufend.
-        if self.setup.step_mode:
-            return None
-        return super().get_current_experiment()
+        # 21.12.2026: gilt jetzt immer, nicht nur im Schrittmodus - der Schalter "Dauerbetrieb" kann step_mode
+        # ausschalten, waehrend das Setup Paused ist; es gibt keinen Weg, ein laufendes Experiment zu pausieren.
+        return None
 
 
 class Shutdown(SetupState):

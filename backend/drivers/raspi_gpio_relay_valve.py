@@ -51,8 +51,10 @@ an example. Leave it unset/false for a real deployment; a real GPIO failure will
 """
 from .relay_3_2_valve_base import (BaseDevice, SinglechannelBaseDevice, CommandParameterFactory, parser,
                                     normalize_position, build_output_pin, NoWireProtocol)
-from backend.conditions.conditions import TimeCondition
+from backend.conditions.conditions import TimeCondition, ObservableEqualsValueCondition
+from .auffangglaeser import Auffangglaeser
 import re
+import time
 
 
 class Device(SinglechannelBaseDevice, BaseDevice):
@@ -69,7 +71,8 @@ class Device(SinglechannelBaseDevice, BaseDevice):
     }
 
     def __init__(self, address, *args, pin: int, inverted: bool, safe_state: str, simulate: bool = False,
-                 release_when_off: bool = False, **kwargs):
+                 release_when_off: bool = False, auffangglaeser: bool = False, glaeser_datei: str = None,
+                 **kwargs):
         """
         :param pin: BCM GPIO pin number this valve's relay is wired to. Required, no default -
             get this wrong and you switch the wrong valve.
@@ -84,6 +87,9 @@ class Device(SinglechannelBaseDevice, BaseDevice):
             der Pi mit 3,3 V High das Relais nicht ausbekommt (28.10.2026). Dann ist "aus" = Pin
             loslassen (Eingang) statt Pin high; "an" = Pin auf Masse. Verlangt inverted: true.
             Siehe relay_3_2_valve_base.ReleasingOutputPin und docs/relaisplatine_erklaerung_28-10-2026.txt.
+        :param auffangglaeser: True = an diesem Ventil haengen zwei Auffangglaeser A und B, die abwechselnd
+            benutzt werden (21.12.2026, backend/drivers/auffangglaeser.py). Schaltet naechstes_glas() und
+            glas_getauscht() frei. Der Stand steht in `glaeser_datei` (Standard logs/auffangglaeser_<pin>.json).
         """
         super().__init__(address, *args, **kwargs)
         self.pin_number = int(pin)
@@ -93,6 +99,11 @@ class Device(SinglechannelBaseDevice, BaseDevice):
         self.release_when_off = bool(release_when_off)
         self._pin = None
         self.current_position = None
+        self.glaeser = None
+        if auffangglaeser:
+            self.glaeser = Auffangglaeser(glaeser_datei or f"logs/auffangglaeser_{self.pin_number}.json")
+        self.glas_aktiv = None      # Glas, in das der laufende Versuch entleert (bis zum Ende der Routine)
+        self.glas_wartet = None     # Glas, auf dessen Tausch das Post-Handling gerade wartet
 
     def get_connection_method(self):
         # There is no TCP/serial connection to detect from `address` - see module docstring.
@@ -131,6 +142,8 @@ class Device(SinglechannelBaseDevice, BaseDevice):
 
     def final_commands(self):
         self.set_position(self.safe_state)
+        self.glas_aktiv = None
+        self.glas_wartet = None
 
     def handle_event(self, match: re.Match) -> None:
         pass
@@ -167,3 +180,55 @@ class Device(SinglechannelBaseDevice, BaseDevice):
         cmd = self.set_position(position, **kwargs)
         self.busy(TimeCondition(f"Ventil {minutes} min auf {position}", 60 * float(minutes)))
         return cmd
+
+    # ---- Auffangglaeser (21.12.2026) -------------------------------------------------------------------------
+    def glaeser_zustand(self):
+        """Stand fuer das Frontend (station_overview) oder None, wenn hier keine Auffangglaeser haengen."""
+        if self.glaeser is None:
+            return None
+        return {"A": self.glaeser.zustand["A"], "B": self.glaeser.zustand["B"],
+                "naechstes": self.glaeser.naechstes, "aktiv": self.glas_aktiv, "wartet": self.glas_wartet}
+
+    def _glas_noetig(self):
+        if self.glaeser is None:
+            raise ValueError(f"{self.log_name} Pin {self.pin_number}: in der Config steht kein auffangglaeser: true")
+        return self.glaeser
+
+    def _glas_melden(self, wert):
+        # Zeitstempel ausdruecklich: der Standardwert von update_observables ist der Zeitpunkt des Backend-Starts
+        self.update_observables({"glas": wert}, time.time())
+
+    def naechstes_glas(self, **kwargs):
+        """Ventil auf das Glas stellen, das dran ist, und es als benutzt vermerken. Ist dieses Glas noch voll,
+        bleibt das Geraet Busy (die Routine wartet), bis glas_getauscht() den Tausch bestaetigt."""
+        glaeser = self._glas_noetig()
+        glas = glaeser.naechstes
+        if glaeser.ist_frisch(glas):
+            glaeser.benutzen(glas)
+            self.glas_aktiv = glas
+            self._glas_melden(glas)
+            self.log.info("Auffangglas {glas} ist frisch - Ventil auf {glas}, danach ist Glas {anderes} dran.",
+                          glas=glas, anderes=glaeser.naechstes)
+            return self.set_position(glas, **kwargs)
+        self.glas_wartet = glas
+        self._glas_melden(f"wartet auf {glas}")
+        self.log.warn("Auffangglas {glas} ist noch voll - das Post-Handling wartet, bis der Tausch bestaetigt ist.",
+                      glas=glas)
+        return self.busy(ObservableEqualsValueCondition(f"Auffangglas {glas} getauscht", self, "glas", glas))
+
+    def glas_getauscht(self, glas: str):
+        """Bestaetigung aus dem Frontend: `glas` wurde gegen ein leeres getauscht. Wartet das Post-Handling auf
+        genau dieses Glas, stellt das Ventil sofort darauf und die Routine laeuft weiter."""
+        glaeser = self._glas_noetig()
+        glas = normalize_position(glas)
+        if glas == self.glas_aktiv:
+            raise ValueError(f"Glas {glas} wird gerade befuellt - erst nach dem Ende des Versuchs tauschen und bestaetigen.")
+        glaeser.getauscht(glas)
+        self.log.info("Auffangglas {glas} als getauscht bestaetigt.", glas=glas)
+        if self.glas_wartet == glas:
+            self.glas_wartet = None
+            glaeser.benutzen(glas)
+            self.glas_aktiv = glas
+            self.drive_pin(f"SET_{glas}")       # sofort, nicht ueber die Befehlsschlange (das Geraet ist Busy)
+            self._glas_melden(glas)             # erfuellt die Bedingung von naechstes_glas -> Routine laeuft weiter
+        return self.glaeser_zustand()
