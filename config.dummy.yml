@@ -83,7 +83,7 @@ devices:
     driver: bronkhorst_mfc
     address: 127.0.0.1:12351
     node: "03"                # muss zur Node-Adresse passen, die der Dummy zurueckechot (beliebig, Dummy ist node-agnostisch)
-    max_flow_ml_min: 100.0    # Platzhalter, an echtes Geraet anpassen (Typenschild/Kalibrierschein)
+                              # Messbereich liest der Treiber seit 22.12.2026 selbst aus dem Geraet (Dummy: 50 mln/min)
 
   dosing_pump:
     driver: longer_wt600
@@ -150,12 +150,10 @@ devices:
     driver: bronkhorst_mfc
     address: 127.0.0.1:12356
     node: "03"
-    max_flow_ml_min: 20.0
   mfc3:
     driver: bronkhorst_mfc
     address: 127.0.0.1:12357
     node: "03"
-    max_flow_ml_min: 50.0
   ventil_z1:
     driver: raspi_gpio_relay_valve
     address: "GPIO17"

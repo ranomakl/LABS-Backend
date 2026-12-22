@@ -75,7 +75,9 @@ class GashandlingConfigTests(unittest.TestCase):
         # 07.12.2026 getauscht: Bronkhorst "3" (M18216421B, 20 mln/min) am Adapter BG01B1W6, der am Pi 2 bleibt; vorher Bronkhorst "2" (50)
         mfc = devices["mfc2"]
         self.assertEqual(mfc["address"], "/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B1W6-if00-port0")
-        self.assertEqual((mfc["node"], mfc["max_flow_ml_min"], mfc["serial_parameters"]["baudrate"]), ("03", 20.0, 38400))
+        self.assertEqual((mfc["node"], mfc["serial_parameters"]["baudrate"]), ("03", 38400))
+        # 22.12.2026: der Messbereich kommt aus dem Geraet (test_bronkhorst_messbereich), nicht mehr aus der Config
+        self.assertNotIn("max_flow_ml_min", mfc)
         self.assertNotIn("enabled", mfc)
         self.assertNotIn("mfc1", devices)
         # microGC bleibt deaktiviert, bis eth0 am Pi 2 die Link-Local-Adresse hat

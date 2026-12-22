@@ -53,8 +53,9 @@ devices:
     driver: bronkhorst_mfc
     address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B77U-if00-port0
     node: "03"                 # FLOW-BUS-Knotenadresse, ZWEI Hex-Zeichen (Werkseinstellung 3 = "03")
-    max_flow_ml_min: 50.0      # Typenschild: 50 mln/min N2. Vom Geraet bestaetigt: Capacity100%
-                               # (Prozess 1, Parameter 13) = 50, Capacity unit = "mln/min".
+                               # Messbereich: liest der Treiber seit 22.12.2026 beim Verbinden selbst aus dem Geraet
+                               # (Capacity100%, Prozess 1 Parameter 13, und Capacity unit) - kein max_flow_ml_min mehr.
+                               # Dieses Geraet: 50 "mln/min" (Typenschild 50 mln/min N2).
     serial_parameters:
       baudrate: 38400          # am Geraet verifiziert (bei 187500 antwortet es nicht)
   dosing_pump:
@@ -157,8 +158,7 @@ devices:
                                # (test_mfc2_*, stop_mfc2, *_3x, test_gasweg_z2, test_gc_ventile_3x), werden beim Start
                                # uebersprungen - die Drei-Zellen-Routinen sind ohnehin erstmal nicht dran.
     address: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_BG01B1W6-if00-port0   # Adapter am Pi 2; daran jetzt M18216421B, 20 mln/min N2 = Etikett "3"
-    node: "03"
-    max_flow_ml_min: 20.0
+    node: "03"                 # Messbereich liest der Treiber selbst aus dem Geraet (22.12.2026)
     serial_parameters:
       baudrate: 38400
   mfc3:
@@ -167,8 +167,10 @@ devices:
                                # = Etikett "2" (zurueck von Messstand II). Bis 07.12.: M18216421B = Etikett "3", 20 mln/min.
                                # Der ADAPTER BLEIBT am Pi (10.12.2026), geaendert ist nur der Messbereich. Der NAME mfc3
                                # bleibt (Anolytgas in kolbe_elektrolyse_2k, Excel-Vorlage Spalte B).
+                               # 22.12.2026: Messbereich liest der Treiber beim Verbinden selbst aus dem Geraet - nach
+                               # einem Tausch ist hier nichts mehr zu aendern (kein max_flow_ml_min mehr). Welcher
+                               # Bronkhorst gerade dranhaengt, zeigt das Log beim Start ("Messbereich von ...").
     node: "03"
-    max_flow_ml_min: 50.0
     serial_parameters:
       baudrate: 38400
 

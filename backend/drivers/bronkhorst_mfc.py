@@ -37,6 +37,15 @@
 #    Neu: reset_counter() (Prozess 115, Parameter 8, Wert 1 = Zaehlerwert nullen, Handbuch
 #    "Reset"), READ_SETPOINT zum Rueckpruefen, measure_for_minutes() als zeitlich begrenzter
 #    Zaehlschritt fuer Experimente.
+# 7. 22.12.2026 - MESSBEREICH KOMMT VOM GERAET: beim Verbinden liest der Treiber Capacity100%
+#    (Prozess 1, Parameter 13, Float) und Capacity unit (Prozess 1, Parameter 31, String) und
+#    rechnet daraus max_flow_ml_min. Anlass: die Bronkhorst werden zwischen den Messstaenden
+#    getauscht, die FTDI-Adapter bleiben am Pi - die Adresse sagt also nichts ueber das Geraet,
+#    und mit dem falschen Messbereich in der Config stimmen Anzeige und Sollwert nicht (20 statt
+#    50 mln/min: Anzeige 40 % des echten Flusses, Spuelrate real das 2,5-Fache).
+#    max_flow_ml_min in der Config ist damit nicht mehr noetig. Steht es noch da, gilt trotzdem
+#    der Wert des Geraets; weicht er ab, steht eine Warnung im Log. Die Lese-Frames sind die aus
+#    tools/lese_mfc.py, an beiden Geraeten bestaetigt (50 "mln/min", 20000 "uln/min").
 #
 # Frameformat WRITE (Befehl 01, Abschnitt 3.7):
 #   ":" LEN NODE "01" PROZESS PARAMETER WERT "\r\n"
@@ -72,6 +81,17 @@ TYPE_STRING = 3   # variable Laenge
 
 READ_ECHO_INDEX = 1  # konstanter Korrelationsindex fuer Lesebefehle, siehe Kommentar oben
 
+# Capacity unit des Geraets -> Faktor nach mLn/min. Nur Normvolumen-Einheiten: eine andere Einheit
+# (z.B. Standardbedingungen "mls/min" oder Masse "g/h") wird NICHT stillschweigend umgerechnet,
+# sondern als Fehler gemeldet (s. Device._messbereich_uebernehmen).
+CAPACITY_UNIT_TO_ML_MIN = {
+    "uln/min": 0.001,
+    "mln/min": 1.0,
+    "ln/min": 1000.0,
+    "mln/h": 1.0 / 60,
+    "ln/h": 1000.0 / 60,
+}
+
 
 def _pack_parameter_byte(data_type: int, parameter: int) -> int:
     """FLOW-BUS-Parameterbyte: c(1 Bit, hier immer 0) + Typ(2 Bit) + Parameternummer(5 Bit).
@@ -93,6 +113,12 @@ def _hex_to_float32(hexvalue: str) -> float:
     return struct.unpack(">f", bytes.fromhex(hexvalue))[0]  # Big-Endian, verifiziert (3.9.4)
 
 
+def _hex_to_string(hexvalue: str) -> str:
+    """Stringantwort: ein Laengenbyte (00 = bis zum Nullzeichen), dann die Zeichen, dann 00.
+    Am Geraet beobachtet (tools/lese_mfc.py): 00 6D6C6E2F6D696E 00 -> "mln/min"."""
+    return bytes.fromhex(hexvalue)[1:].split(b"\x00")[0].decode("ascii", "replace").strip()
+
+
 class Device(BaseDevice, SinglechannelBaseDevice):
     delimiter = "\r\n"
     serial_parameters = {"baudrate": 38400}  # am Geraet verifiziert (bei 187500 keine Antwort)
@@ -105,6 +131,9 @@ class Device(BaseDevice, SinglechannelBaseDevice):
     PROCESS_COUNTER, PARAMETER_COUNTER, TYPE_COUNTER = 104, 1, TYPE_FLOAT
     PROCESS_RESET, PARAMETER_RESET, TYPE_RESET = 115, 8, TYPE_CHAR   # Handbuch "reset", Wert 1 = Zaehler nullen
     RESET_VALUE_COUNTER = 1
+    PROCESS_CAPACITY, PARAMETER_CAPACITY, TYPE_CAPACITY = 1, 13, TYPE_FLOAT          # Capacity100%
+    PROCESS_CAPACITY_UNIT, PARAMETER_CAPACITY_UNIT, TYPE_CAPACITY_UNIT = 1, 31, TYPE_STRING
+    MESSBEREICH_TOLERANZ = 0.005   # Config und Geraet gelten als gleich, wenn sie um hoechstens 0,5 % abweichen
 
     commands = {
         "SET_SETPOINT": [
@@ -131,6 +160,17 @@ class Device(BaseDevice, SinglechannelBaseDevice):
             f"{_rw_pair(PROCESS_MEASURE, TYPE_MEASURE, PARAMETER_MEASURE)}",
             r":(?P<len>[0-9A-F]{2})(?P<node>[0-9A-F]{2})02[0-9A-F]{4}(?P<measure_raw>[0-9A-F]{4})",
         ],
+        "READ_CAPACITY": [
+            f"{CMD_READ}{_rw_pair(PROCESS_CAPACITY, TYPE_CAPACITY, READ_ECHO_INDEX)}"
+            f"{_rw_pair(PROCESS_CAPACITY, TYPE_CAPACITY, PARAMETER_CAPACITY)}",
+            r":(?P<len>[0-9A-F]{2})(?P<node>[0-9A-F]{2})02[0-9A-F]{4}(?P<capacity_raw>[0-9A-F]{8})",
+        ],
+        "READ_CAPACITY_UNIT": [
+            # das "00" am Ende ist die Stringlaenge der Anfrage: 0 = bis zum Nullzeichen (Handbuch 3.8)
+            f"{CMD_READ}{_rw_pair(PROCESS_CAPACITY_UNIT, TYPE_CAPACITY_UNIT, READ_ECHO_INDEX)}"
+            f"{_rw_pair(PROCESS_CAPACITY_UNIT, TYPE_CAPACITY_UNIT, PARAMETER_CAPACITY_UNIT)}00",
+            r":(?P<len>[0-9A-F]{2})(?P<node>[0-9A-F]{2})02[0-9A-F]{4}(?P<capacity_unit_raw>(?:[0-9A-F]{2})+)",
+        ],
         "READ_COUNTER": [
             f"{CMD_READ}{_rw_pair(PROCESS_COUNTER, TYPE_COUNTER, READ_ECHO_INDEX)}"
             f"{_rw_pair(PROCESS_COUNTER, TYPE_COUNTER, PARAMETER_COUNTER)}",
@@ -138,15 +178,21 @@ class Device(BaseDevice, SinglechannelBaseDevice):
         ],
     }
 
-    def __init__(self, address, *args, node: str = "80", max_flow_ml_min: float = 100.0, **kwargs):
+    def __init__(self, address, *args, node: str = "80", max_flow_ml_min: float = None, **kwargs):
         """
         :param node: FLOW-BUS-Knotenadresse des Geraets (aus config.yml, 2 Hex-Zeichen, z.B. "03")
-        :param max_flow_ml_min: Messbereichsendwert des Geraets in mL/min (aus config.yml, vom
-                                 Typenschild/Kalibrierschein), fuer die Umrechnung
-                                 Prozent <-> mL/min
+        :param max_flow_ml_min: NICHT MEHR NOETIG (22.12.2026): der Messbereichsendwert in mL/min wird
+                                 beim Verbinden aus dem Geraet gelesen (initial_commands). Ein Wert aus
+                                 der Config gilt nur, bis das Geraet geantwortet hat, und dient danach
+                                 als Vergleich (Warnung im Log, wenn er abweicht). Kein Vorgabewert:
+                                 ohne Antwort des Geraets und ohne Config-Wert gibt es keinen Messbereich.
         """
         self.node = node
-        self.max_flow_ml_min = max_flow_ml_min
+        self.config_max_flow_ml_min = None if max_flow_ml_min is None else float(max_flow_ml_min)
+        self.max_flow_ml_min = self.config_max_flow_ml_min
+        self._capacity = None        # Capacity100% in der Einheit des Geraets
+        self._capacity_unit = None   # z.B. "mln/min", "uln/min"
+        self._ohne_messbereich_gemeldet = False
         super().__init__(address, *args, **kwargs)
         self._flow_measuring = None
         self._counter_measuring = None
@@ -170,7 +216,11 @@ class Device(BaseDevice, SinglechannelBaseDevice):
         # zur Kontrolle zuruecklesen (Observable 'setpoint'). Der Setpoint ist im Geraet gespeichert
         # und ueberlebt Stromausfall/Absturz - mit 100 % ist das hier erwuenscht: auch ohne Backend
         # bleibt der Gasweg offen.
+        # 22.12.2026: danach den Messbereich aus dem Geraet lesen - VOR dem Setpoint-Ruecklesen, das
+        # ihn fuer die Umrechnung braucht. Laeuft bei jedem Verbinden, also auch nach einem Geraetetausch
+        # mit Wiederverbindung. open_valve() braucht den Messbereich nicht (100 % = Rohwert 32000).
         self.open_valve()
+        self.read_capacity()
         self.read_setpoint()
 
     def final_commands(self):
@@ -185,14 +235,26 @@ class Device(BaseDevice, SinglechannelBaseDevice):
         # Regex-Rohgruppen hierher durch. Wie beim Joy-IT-Netzteil (joyit_dpm86.py) werden sie
         # zentral in physikalische Observables uebersetzt - dadurch aktualisiert auch
         # repeated_query() (ohne Callback am Einzelbefehl) die Observables 'flow' und 'counter'.
-        if "measure_raw" in observables:
-            raw = _hex_to_int16(observables["measure_raw"])
-            observables = {"flow": self._percent_to_ml_min(raw / 32000 * 100)}
+        if "capacity_raw" in observables:
+            self._capacity = _hex_to_float32(observables["capacity_raw"])
+            observables = self._messbereich_uebernehmen()
+        elif "capacity_unit_raw" in observables:
+            self._capacity_unit = _hex_to_string(observables["capacity_unit_raw"])
+            observables = self._messbereich_uebernehmen()
+        elif "measure_raw" in observables or "setpoint_raw" in observables:
+            name, key = ("flow", "measure_raw") if "measure_raw" in observables else ("setpoint", "setpoint_raw")
+            if self.max_flow_ml_min is None:
+                # Ohne Messbereich gibt es keinen Wert in mL/min - lieber keine Anzeige als eine falsche.
+                if not self._ohne_messbereich_gemeldet:
+                    self._ohne_messbereich_gemeldet = True
+                    self.log.error("MESSBEREICH UNBEKANNT ({address}): '{name}' kann nicht in mL/min "
+                                   "umgerechnet werden und wird nicht angezeigt.", address=self.full_address, name=name)
+                observables = {}
+            else:
+                raw = _hex_to_int16(observables[key])
+                observables = {name: self._percent_to_ml_min(raw / 32000 * 100)}
         elif "counter_raw" in observables:
             observables = {"counter": _hex_to_float32(observables["counter_raw"])}
-        elif "setpoint_raw" in observables:
-            raw = _hex_to_int16(observables["setpoint_raw"])
-            observables = {"setpoint": self._percent_to_ml_min(raw / 32000 * 100)}
         else:
             # Statusmeldungen (SET_SETPOINT) und sonstige Rohgruppen sind keine Observables.
             observables = {key: value for key, value in observables.items()
@@ -202,6 +264,43 @@ class Device(BaseDevice, SinglechannelBaseDevice):
                 super().update_observables(observables)
             else:
                 super().update_observables(observables, timestamp)
+
+    def read_capacity(self):
+        """Messbereich aus dem Geraet lesen: Capacity100% und Capacity unit. Sind beide da, setzt
+        update_observables() daraus max_flow_ml_min (Observable 'max_flow' in mL/min)."""
+        self.query("READ_CAPACITY")
+        return self.query("READ_CAPACITY_UNIT")
+
+    def _messbereich_uebernehmen(self) -> dict:
+        """Aus Capacity100% und Capacity unit den Messbereich in mL/min bilden, sobald beides gelesen ist.
+        Rueckgabe: die Observables dazu ({} solange noch ein Teil fehlt oder der Wert unbrauchbar ist)."""
+        if self._capacity is None or self._capacity_unit is None:
+            return {}
+        capacity, unit = self._capacity, self._capacity_unit
+        self._capacity = self._capacity_unit = None        # beim naechsten Verbinden wieder beide Teile abwarten
+        factor = CAPACITY_UNIT_TO_ML_MIN.get(unit.lower())
+        if factor is None or not (capacity == capacity and 0 < capacity < float("inf")):
+            # Kein stiller Ersatzwert: der bisherige Messbereich bleibt (Config-Wert oder gar keiner).
+            self.log.error("MESSBEREICH NICHT ERKANNT ({address}): Geraet meldet Capacity100% = {capacity} "
+                           "'{unit}'. Bekannte Einheiten: {known}. Es gilt weiter {current}.",
+                           address=self.full_address, capacity=capacity, unit=unit,
+                           known=", ".join(CAPACITY_UNIT_TO_ML_MIN),
+                           current="kein Messbereich" if self.max_flow_ml_min is None
+                           else f"{self.max_flow_ml_min} mL/min")
+            return {}
+        max_flow = round(capacity * factor, 6)
+        config = self.config_max_flow_ml_min
+        if config is not None and abs(config - max_flow) > self.MESSBEREICH_TOLERANZ * max_flow:
+            self.log.warn("MESSBEREICH: Geraet an {address} meldet {device} mL/min, in der Config steht "
+                          "max_flow_ml_min {config}. Es gilt der Wert des Geraets (Geraet getauscht?). "
+                          "Die Zeile max_flow_ml_min kann aus der Config entfernt werden.",
+                          address=self.full_address, device=max_flow, config=config)
+        elif max_flow != self.max_flow_ml_min:
+            self.log.info("Messbereich von {address}: {device} mL/min (Geraet: {capacity} {unit})",
+                          address=self.full_address, device=max_flow, capacity=capacity, unit=unit)
+        self.max_flow_ml_min = max_flow
+        self._ohne_messbereich_gemeldet = False
+        return {"max_flow": max_flow}
 
     def start_measuring(self, interval: float = 1.0, condition=None):
         """Fluss und Zaehler periodisch abfragen (Observables 'flow'/'counter'; Vorlage:
@@ -227,6 +326,10 @@ class Device(BaseDevice, SinglechannelBaseDevice):
         # float(): config.yml uebergibt Parameter als String ("{flow}"-Substitution), analog zu
         # allen anderen Treibern in diesem Repo (z.B. pump_base-Treiber via dispense(rate=...)).
         flow_ml_min = float(flow_ml_min)
+        if self.max_flow_ml_min is None:
+            raise ValueError(f"Bronkhorst {self.full_address}: Messbereich unbekannt (das Geraet hat Capacity100% / "
+                             f"Capacity unit nicht geliefert, und in der Config steht kein max_flow_ml_min) - "
+                             f"ein Sollwert in mL/min laesst sich nicht umrechnen.")
         percent = max(0.0, min(100.0, flow_ml_min / self.max_flow_ml_min * 100))
         return round(percent / 100 * 32000)
 
@@ -242,7 +345,7 @@ class Device(BaseDevice, SinglechannelBaseDevice):
         return self.write("SET_SETPOINT", command_values={"value": 32000}, **kwargs)
 
     def read_setpoint(self):
-        """Setpoint zurücklesen -> Observable 'setpoint' in mL/min (Kontrolle: 50.0 = Ventil ganz auf)."""
+        """Setpoint zurücklesen -> Observable 'setpoint' in mL/min (Kontrolle: Messbereichsendwert = Ventil ganz auf)."""
         return self.query("READ_SETPOINT")
 
     def reset_counter(self, **kwargs):
