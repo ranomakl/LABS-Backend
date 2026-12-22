@@ -471,7 +471,8 @@ experiments:
   #   Die Mengen rechnet der Excel-Upload im Frontend aus den Konzentrationen des Versuchsplans:
   #     Saeure i [mL] = Anteil_i x c_Saeure x V / 1000 x Molmasse_i / Dichte_i   (Anteil = Ratio_i / Summe der Ratio)
   #     vol_leitsalz  = c_Leitsalz x V / 1          (Vorratsloesung 1 mol/L)
-  #     vol_naoh      = c_Saeure x V / (10 x 2)     (10 M NaOH, HALBE aequimolare Menge - so vom Labor vorgegeben)
+  #     vol_naoh      = c_Saeure x V x 2 / 10 x 1,04   (10 M NaOH, DOPPELTE aequimolare Menge, immer x 1,04 -
+  #                     Korrektur des Labors 22.12.2026, vorher stand die 2 faelschlich im Nenner)
   ansatz:
     conditions:
     stopconditions:
