@@ -61,7 +61,23 @@ class GesamtversuchConfigTests(unittest.TestCase):
             self.assertEqual(schritte[name]["rate"], "{rate}", name)
         # 17.12.2026: das Post-Handling rechnet alles aus dem Zielvolumen des Ansatzes
         self.assertEqual(schritte["posthandling"], {"zielvolumen": "{zielvolumen}"})
-        self.assertEqual(len(_config(CONFIGS[0])["experiments"]["gesamtversuch_1k"]["parameters"]), 18)
+        self.assertEqual(len(_config(CONFIGS[0])["experiments"]["gesamtversuch_1k"]["parameters"]), 17)
+
+    def test_microgc_misst_an_messstand_ii_immer_durchgehend(self):
+        # 22.12.2026 (Vorgabe Labor): kein Feld gc_messungen mehr - der Messplan steht fest auf "0" = naechster
+        # Lauf, sobald der GC wieder bereit ist, bis `minutes` um sind; danach die Abschlussmessung.
+        from backend.drivers.inficon_microgc_fusion import plan_times
+        for config_name in CONFIGS:
+            experiments = _config(config_name)["experiments"]
+            for name in ("elektrolyse_gc", "gv_elektrolyse_gc", "gesamtversuch_1k"):
+                self.assertNotIn("gc_messungen", experiments[name]["parameters"], f"{config_name}: {name}")
+                self.assertNotIn("gc_messungen", str(experiments[name]["commands"]), f"{config_name}: {name}")
+            for name in ("elektrolyse_gc", "gv_elektrolyse_gc"):
+                plan = [c[3] for c in experiments[name]["commands"] if c[:2] == ["microgc", "run_schedule_named"]]
+                self.assertEqual(len(plan), 1, f"{config_name}: {name}")
+                self.assertEqual((plan[0]["minutes"], plan[0]["until_minutes"], plan[0]["final_run"]),
+                                 ("0", "{minutes}", True), f"{config_name}: {name}")
+                self.assertEqual(plan_times(plan[0]["minutes"], 60), ([], True))      # Dauermessung
 
     SAEUREN = {"C2": "vol_c2", "C3": "vol_c3", "n-C4": "vol_nc4", "n-C5": "vol_nc5", "n-C6": "vol_nc6",
                "n-C7": "vol_nc7", "n-C8": "vol_nc8"}

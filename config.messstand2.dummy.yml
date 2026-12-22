@@ -665,7 +665,11 @@ experiments:
       - [anolyte_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: 48, minutes: "{minutes}" }]
 
-  # Wie elektrolyse PLUS microGC-Messplan (wie kolbe_elektrolyse_gc an Messstand I). `gc_messungen`: 0 = DURCHGEHEND
+  # 22.12.2026 (Vorgabe Labor): an Messstand II misst der microGC IMMER DURCHGEHEND - sobald er nach einem Lauf wieder
+  # bereit ist, startet der naechste, bis `minutes` um sind; danach die Abschlussmessung. Das Feld gc_messungen gibt
+  # es hier nicht mehr (fest minutes: "0" im Messplan). Der Abstand der Laeufe (~7,5 min) ist die Zykluszeit des
+  # Geraets (Lauf ~5 min + Methode laden/vorbereiten ~2 min), kein Takt von LABS - schneller geht es nicht.
+  # Wie elektrolyse PLUS microGC-Messplan (wie kolbe_elektrolyse_gc an Messstand I). Bis 22.12.2026 Feld `gc_messungen`: 0 = DURCHGEHEND
   # (01.12.2026: immer wenn der GC bereit ist, naechster Lauf, bis `minutes` um sind, ~alle 8 min); ganze Zahl N = N Messungen gleichmaessig ueber `minutes` (seit 17.12.2026, vorher
   # alle N Minuten); Liste mit SEMIKOLON "0;10;20" = Versuchsplan. Jeder Lauf heisst "<versuch>_<t> min", Tags
   # Kolbe;MP, am Ende eine Abschlussmessung (final_run). Das Experiment endet erst, wenn der letzte GC-Lauf abgeholt
@@ -676,7 +680,6 @@ experiments:
     stopconditions:
     parameters:
       versuch: [str, ""]
-      gc_messungen: [str, "Anzahl, 0 = durchgehend"]
       current: [float, A]
       minutes: [float, min]
       rate: [float, mL/min]
@@ -713,7 +716,7 @@ experiments:
       - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
       - [anolyte_pump, run_for_minutes, [], { rate: "{rate}", minutes: "{minutes}" }]
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: 48, minutes: "{minutes}" }]
-      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
+      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "0", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
   # ===========================================================================================
   # Post-Handling: Ablauf NACH der Elektrolyse (Vorgabe und Antworten 07.12.2026, docs/fragen_posthandling_07-12-2026.txt)
@@ -888,7 +891,6 @@ experiments:
     stopconditions:
     parameters:
       versuch: [str, ""]
-      gc_messungen: [str, "Anzahl, 0 = durchgehend"]
       current: [float, A]
       minutes: [float, min]
       rate: [float, mL/min]
@@ -925,12 +927,12 @@ experiments:
       - [mfc2, measure_for_minutes, [], { minutes: "{minutes}" }]
       - [anolyte_pump, run_and_stop, [], { rate: "{rate}", minutes: "{minutes}" }]
       - [psu1, output_constant_current, [], { current: "{current}", max_voltage: 48, minutes: "{minutes}" }]
-      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "{gc_messungen}", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
+      - [microgc, run_schedule_named, [], { method_name: microGC_Standard_Method_calibrated_0726, prefix: "{versuch}", minutes: "0", until_minutes: "{minutes}", tags: "Kolbe;MP", final_run: true }]
 
   # Parameter in der Reihenfolge des Ablaufs. `rate` ist die Flussrate der WT600 fuer Spuelung und Elektrolyse
   # (seit 17.12.2026 laeuft sie im Post-Handling mit Hoechstdrehzahl). Ansatz wie ansatz_neu (Carbonsaeure -> Leitsalz -> Wasser
   # -> NaOH -> pH-Regelung -> Auffuellen, Mindestfuellstand 60 %), Spuelung wie gas_spuelung, Elektrolyse wie
-  # elektrolyse_gc (gc_messungen: 0 = durchgehend, N = N Messungen gleichmaessig verteilt, "0;10;20" = Plan), Post-Handling wie
+  # elektrolyse_gc (microGC misst seit 22.12.2026 immer durchgehend, kein Feld gc_messungen mehr), Post-Handling wie
   # posthandling (seit 17.12.2026 alles aus `zielvolumen` berechnet, keine eigenen Felder mehr).
   gesamtversuch_1k:
     teilschritt_plots: true   # Monitoring: je Teilschritt nur dessen Kurven und Zeit (17.12.2026)
@@ -954,19 +956,18 @@ experiments:
       spuel_minuten: [float, min]
       current: [float, A]
       minutes: [float, min]
-      gc_messungen: [str, "Anzahl, 0 = durchgehend"]
     observables:
     commands:
       - [ansatz_neu, { vol_c2: "{vol_c2}", vol_c3: "{vol_c3}", vol_nc4: "{vol_nc4}", vol_nc5: "{vol_nc5}", vol_nc6: "{vol_nc6}", vol_nc7: "{vol_nc7}", vol_nc8: "{vol_nc8}", vol_leitsalz: "{vol_leitsalz}", vol_naoh: "{vol_naoh}", ziel_ph: "{ziel_ph}", zielvolumen: "{zielvolumen}" }]
       - [gv_gas_spuelung, { gasrate: "{spuel_gasrate}", minutes: "{spuel_minuten}", rate: "{rate}" }]
       - [gas_messweg, {}]
-      - [gv_elektrolyse_gc, { versuch: "{versuch}", gc_messungen: "{gc_messungen}", current: "{current}", minutes: "{minutes}", rate: "{rate}" }]
+      - [gv_elektrolyse_gc, { versuch: "{versuch}", current: "{current}", minutes: "{minutes}", rate: "{rate}" }]
       - [posthandling, { zielvolumen: "{zielvolumen}" }]
 
   # GESAMTVERSUCH Einkammer OHNE microGC (Vorgabe 17.12.2026): wie gesamtversuch_1k, aber die Elektrolyse laeuft
   # ohne GC-Messplan (Baustein gv_elektrolyse = gv_elektrolyse_gc ohne microGC). Der microGC wird von dieser Routine
-  # gar nicht benutzt - sie laeuft also auch, wenn er aus ist oder fehlt. Die Parameter `versuch` und `gc_messungen`
-  # entfallen (14 statt 16), alles andere ist gleich.
+  # gar nicht benutzt - sie laeuft also auch, wenn er aus ist oder fehlt. Der Parameter `versuch`
+  # entfaellt, alles andere ist gleich.
   gv_elektrolyse:
     conditions:
     stopconditions:
