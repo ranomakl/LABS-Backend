@@ -6,6 +6,7 @@ OFFENE_FRAGEN.txt und Doc "LABS - Betriebswissen".
 
 STUFE I
 -------
+die microgc soll nicht alle 7.5min sondern immer wenn sie ready ist messen!
 
 1. Standard-Pumpe
    Komponente:    Longer LP-WT600-2J Peristaltikpumpe
@@ -75,3 +76,57 @@ ABGLEICH MIT DEM AKTUELLEN STAND (06.10.2026)
 [ ] microGC: Netzfrage klären (ufz-m2m vs. eduroam vs. LAN-Direkt).
 [x] Pumpe: Schlauch-Umrechnung in der Config ist umgesetzt
     (tube_factor, 0,8883 mL pro Umdrehung).
+
+
+OFFEN: NEUE CARBONSÄUREN AN MESSSTAND II (22.12.2026)
+-----------------------------------------------------
+Anlass:  Es kommen öfter neue Säuren dazu, die alte ersetzen. Heute sind
+         genau sieben Säuren fest angelegt: C2, C3, n-C4, n-C5, n-C6, n-C7,
+         n-C8.
+
+Aus der Excel (pro Versuch) kommt nur:
+   - Namen der Säuren ("Carboxylic acid(s)", mit ; getrennt)
+   - Verhältnis ("Carboxylic acid ratio (molar)")
+   - Gesamtkonzentration und "Pool volume"
+
+Fest hinterlegt ist pro Säure (vier Stellen, zwei Repos):
+   1. Port am 16-Wege-Ventil
+      Backend:  config.messstand2.yml, pump1 > dosing > ansatz_ports >
+                carbonsaeuren
+   2. Dichte und Molmasse
+      Frontend: app/experiments/versuchsplan_vorlagen/kolbe_msii_v1.yml,
+                carbonsaeuren > stoffe
+   3. Ein Feld vol_... je Säure
+      Backend:  Routinen ansatz, ansatz_neu, gesamtversuch_1k,
+                gesamtversuch_1k_ohne_gc
+   4. Zuordnung Feld -> Säure
+      Frontend: kolbe_msii_v1.yml (z.B. vol_nc6: { saeure: n-C6 })
+
+Verhalten heute: Steht im Plan eine unbekannte Säure, bricht der
+   Excel-Upload mit einer Meldung ab. Es wird nichts falsch dosiert, aber der
+   Versuch läuft erst, wenn die Säure an allen vier Stellen nachgetragen ist.
+
+Ziel:    Eine neue Säure soll nur noch zwei Zeilen brauchen: Port im Backend,
+         Dichte/Molmasse im Frontend. Dafür die sieben festen Felder vol_...
+         ablösen. Der Treiber versteht intern schon "Name=mL;Name=mL"
+         (prepare_solution, Parameter saeuren).
+
+Noch zu entscheiden - Form im Eingabeformular:
+   a) Ein Textfeld, z.B.  saeuren [ n-C4=1.2;n-C6=6.25 ]
+      Schnell gebaut. Der Excel-Upload trägt den Text fertig ein. Von Hand
+      ändern ist unhandlich; ein Tippfehler im Namen fällt erst im Backend auf
+      (Abbruch mit Meldung).
+   b) Zahlenfelder, die das Formular selbst aus der Säureliste der Config
+      aufbaut. Bedienung wie heute, neue Säure erscheint automatisch. Mehr
+      Umbau im Frontend; Aufwand noch nicht abgeschätzt (Formularcode noch
+      nicht angesehen).
+
+Offene Fragen:
+   [ ] Variante a) oder b)? Hängt davon ab, wie oft die Volumina im Formular
+       von Hand geändert werden.
+   [ ] Welche Säuren kommen als Nächstes? Je Säure nötig: Name genau wie im
+       Plan, Dichte, Molmasse, Port. Bisherige Stoffdaten aus
+       docs/Planungstabelle_Konzentrationsexperimente.xlsx.
+   [ ] config.messstand2.dummy.yml hat noch die alte Port-Belegung
+       (C2 auf 6, n-C6 auf 11); in config.messstand2.yml seit 22.12.2026
+       getauscht (C2 auf 11, n-C6 auf 6).
