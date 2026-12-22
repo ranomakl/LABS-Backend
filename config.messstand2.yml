@@ -95,11 +95,11 @@ devices:
         # (app/experiments/versuchsplan_vorlagen/kolbe_msii_v1.yml - dort rechnet der Excel-Upload die Volumina).
         # Die Belegung unten ist ein VORSCHLAG vom 17.12.2026 und noch nicht am Ventil nachgesehen.
         carbonsaeuren:
-          C2: 6       # Essigsaeure
+          C2: 11       # Essigsaeure
           C3: 8       # Propionsaeure
           n-C4: 9     # Buttersaeure
           n-C5: 10    # Valeriansaeure
-          n-C6: 11    # Capronsaeure
+          n-C6: 6    # Capronsaeure
           n-C7: 12    # Oenanthsaeure
           n-C8: 13    # Caprylsaeure
 
